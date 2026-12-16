@@ -82,7 +82,7 @@ pub const PROVIDERS: &[ProviderSpec] = &[
         name: "Gemini",
         vendor: "gemini",
         key_account: Some("GEMINI_API_KEY"),
-        default_model: "gemini-2.5-flash",
+        default_model: "gemini-3.1-flash-lite",
         key_hint: "aistudio.google.com/apikey",
     },
     ProviderSpec {

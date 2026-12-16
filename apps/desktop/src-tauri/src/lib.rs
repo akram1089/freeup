@@ -29,8 +29,25 @@ pub struct AppState {
 
 impl AppState {
     fn new() -> Self {
+        let mut settings = AppSettings::load();
+        if !settings.onboarded && settings.provider.eq_ignore_ascii_case("Demo") {
+            let preferred = [
+                ("Gemini", "GEMINI_API_KEY"),
+                ("OpenRouter", "OPENROUTER_API_KEY"),
+                ("OpenAI", "OPENAI_API_KEY"),
+                ("Anthropic", "ANTHROPIC_API_KEY"),
+                ("DeepSeek", "DEEPSEEK_API_KEY"),
+            ];
+            for (name, acc) in preferred {
+                if brain_mgr::has_effective_key(acc) {
+                    settings.provider = name.into();
+                    settings.model = provider_spec(name).default_model.into();
+                    break;
+                }
+            }
+        }
         Self {
-            settings: Mutex::new(AppSettings::load()),
+            settings: Mutex::new(settings),
             brain: BrainSupervisor::default(),
             session: SessionManager::default(),
         }
@@ -76,14 +93,14 @@ fn compute_bootstrap(app_state: &AppState) -> BootstrapPayload {
         .lock()
         .map(|g| g.clone())
         .unwrap_or_default();
-    let has_openai = creds::has_key("OPENAI_API_KEY");
+    let has_openai = brain_mgr::has_effective_key("OPENAI_API_KEY");
     let recipients = settings.recipients(false, has_openai);
     let disclosure_covered = settings.disclosure_covered(false, has_openai);
     BootstrapPayload {
         settings,
         snapshot: app_state.session.snapshot(),
         providers: PROVIDERS.to_vec(),
-        saved_keys: creds::saved_accounts(ALL_KEY_ACCOUNTS),
+        saved_keys: brain_mgr::saved_accounts_effective(ALL_KEY_ACCOUNTS),
         all_key_accounts: ALL_KEY_ACCOUNTS.to_vec(),
         speech_models: brain_mgr::speech_models_status(),
         readiness: current_readiness(),
@@ -147,7 +164,7 @@ fn ensure_connected_inner(app: &AppHandle, state: &AppState) -> Result<(), Strin
         .lock()
         .map_err(|_| "settings poisoned")?
         .clone();
-    let has_openai = creds::has_key("OPENAI_API_KEY");
+    let has_openai = brain_mgr::has_effective_key("OPENAI_API_KEY");
     if !settings.disclosure_covered(false, has_openai) {
         return Err("Please review and accept the data disclosure in Onboarding before connecting.".into());
     }
@@ -201,7 +218,7 @@ fn save_settings(
         || prev.drawings_visible != settings.drawings_visible;
 
     if needs_reconnect {
-        let has_openai = creds::has_key("OPENAI_API_KEY");
+        let has_openai = brain_mgr::has_effective_key("OPENAI_API_KEY");
         if settings.disclosure_covered(false, has_openai) {
             let _ = ensure_connected_inner(&app, &state);
         } else {
@@ -282,7 +299,7 @@ fn toggle_live(app: AppHandle, state: State<'_, AppState>, on: bool) -> Result<(
         .map_err(|_| "settings poisoned")?
         .clone();
     if on {
-        let has_openai = creds::has_key("OPENAI_API_KEY");
+        let has_openai = brain_mgr::has_effective_key("OPENAI_API_KEY");
         if !settings.disclosure_covered(true, has_openai) {
             return Err("Live mode sends audio/screen to the Live provider. Accept Live disclosure in Settings/Onboarding first.".into());
         }
@@ -351,7 +368,7 @@ fn save_api_key(
         .lock()
         .map_err(|_| "settings poisoned")?
         .clone();
-    let has_openai = creds::has_key("OPENAI_API_KEY");
+    let has_openai = brain_mgr::has_effective_key("OPENAI_API_KEY");
     if (should_reconnect || state.session.snapshot().status == "connected")
         && settings.disclosure_covered(false, has_openai)
     {
@@ -378,7 +395,7 @@ fn check_api_key(
     value: String,
 ) -> Result<String, String> {
     let val = if value.trim().is_empty() {
-        creds::read_key(&account).unwrap_or_default()
+        brain_mgr::read_effective_key(&account).unwrap_or_default()
     } else {
         value
     };
@@ -722,7 +739,7 @@ pub fn run() {
             setup_shortcuts(handle, &init_settings.talk_shortcut, &init_settings.hub_shortcut);
 
             let state = handle.state::<AppState>();
-            let has_openai = creds::has_key("OPENAI_API_KEY");
+            let has_openai = brain_mgr::has_effective_key("OPENAI_API_KEY");
             if !init_settings.onboarded {
                 if let Some(studio) = handle.get_webview_window("studio") {
                     let _ = studio.show();

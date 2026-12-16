@@ -156,6 +156,76 @@ fn needed_key_accounts(settings: &AppSettings) -> Vec<String> {
     out
 }
 
+fn dotenv_value(account: &str) -> Option<String> {
+    let mut dirs = Vec::new();
+    if let Ok(cwd) = std::env::current_dir() {
+        dirs.push(cwd);
+    }
+    if let Some(root) = find_repo_root()
+        && !dirs.contains(&root)
+    {
+        dirs.push(root);
+    }
+    for dir in dirs {
+        let env_path = dir.join(".env");
+        let Ok(raw) = fs::read_to_string(&env_path) else {
+            continue;
+        };
+        for line in raw.lines() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                continue;
+            }
+            let body = trimmed.strip_prefix("export ").unwrap_or(trimmed);
+            let Some((k, v)) = body.split_once('=') else {
+                continue;
+            };
+            if k.trim() != account {
+                continue;
+            }
+            let mut val = v.trim();
+            if val.len() >= 2
+                && ((val.starts_with('"') && val.ends_with('"'))
+                    || (val.starts_with('\'') && val.ends_with('\'')))
+            {
+                val = &val[1..val.len() - 1];
+            }
+            let clean = val.trim().to_string();
+            if !clean.is_empty() {
+                return Some(clean);
+            }
+        }
+    }
+    None
+}
+
+pub fn read_effective_key(account: &str) -> Option<String> {
+    if let Some(v) = creds::read_key(account)
+        && !v.trim().is_empty()
+    {
+        return Some(v);
+    }
+    if let Ok(v) = std::env::var(account)
+        && !v.trim().is_empty()
+    {
+        return Some(v);
+    }
+    dotenv_value(account)
+}
+
+pub fn has_effective_key(account: &str) -> bool {
+    read_effective_key(account).is_some()
+}
+
+pub fn saved_accounts_effective(accounts: &[&str]) -> Vec<String> {
+    accounts
+        .iter()
+        .copied()
+        .filter(|acc| has_effective_key(acc))
+        .map(str::to_string)
+        .collect()
+}
+
 fn collect_keys_and_fingerprint(settings: &AppSettings) -> (Vec<(String, String)>, String) {
     let mut pairs = Vec::new();
     let mut fp_src = format!(
@@ -167,7 +237,7 @@ fn collect_keys_and_fingerprint(settings: &AppSettings) -> (Vec<(String, String)
         settings.voice_language
     );
     for acc in needed_key_accounts(settings) {
-        if let Some(val) = creds::read_key(&acc)
+        if let Some(val) = read_effective_key(&acc)
             && !val.trim().is_empty()
         {
             fp_src.push('|');
@@ -477,6 +547,8 @@ pub fn check_api_key_live(provider: &str, model: &str, key_account: &str, key_va
     ]);
     if !key_value.trim().is_empty() {
         cmd.env(key_account, key_value.trim());
+    } else if let Some(val) = read_effective_key(key_account) {
+        cmd.env(key_account, val);
     }
     if let Some(root) = find_repo_root() {
         cmd.current_dir(root);
@@ -503,7 +575,7 @@ pub fn run_doctor_text() -> Result<String, String> {
     }
     cmd.args(["-B", "-m", "freeup.cli", "doctor"]);
     for acc in ALL_KEY_ACCOUNTS {
-        if let Some(v) = creds::read_key(acc) {
+        if let Some(v) = read_effective_key(acc) {
             cmd.env(acc, v);
         }
     }

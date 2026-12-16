@@ -1687,6 +1687,15 @@ def cmd_mcp(args):
 
 
 def main(argv: list[str] | None = None) -> int:
+    if "PYTEST_CURRENT_TEST" not in os.environ and os.environ.get("FREEUP_NO_DOTENV") != "1":
+        dotenv_path = Path.cwd() / ".env"
+        if dotenv_path.is_file():
+            try:
+                from dotenv import load_dotenv
+
+                load_dotenv(dotenv_path, override=False)
+            except ImportError:
+                pass
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args) or 0)
