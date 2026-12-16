@@ -343,6 +343,19 @@ fn test_voice(rate: f64) {
 }
 
 #[tauri::command]
+async fn test_microphone(app: AppHandle, device_id: Option<u32>) -> Result<audio::MicTestReport, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let report = audio::test_input_device(device_id, 1400, |lvl| {
+            let _ = app.emit("freeup://mic-level", lvl);
+        });
+        let _ = app.emit("freeup://mic-level", 0.0f64);
+        report
+    })
+    .await
+    .map_err(|e| format!("Mic test failed: {e}"))
+}
+
+#[tauri::command]
 fn save_api_key(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -769,6 +782,7 @@ pub fn run() {
             insert_answer,
             clear_drawings,
             test_voice,
+            test_microphone,
             save_api_key,
             delete_api_key,
             check_api_key,

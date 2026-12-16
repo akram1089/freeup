@@ -424,10 +424,10 @@ export const OnboardingWizard: React.FC<Props> = ({ boot, onUpdateBoot, onFinish
             </div>
 
             <div className="glass-card" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                 <span style={{ fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>
                   <Mic size={15} style={{ color: "#22D3EE" }} />
-                  On-Device Speech Models (Offline ONNX)
+                  Choose Microphone &amp; Speech Engine
                 </span>
                 <button
                   className="btn"
@@ -437,6 +437,30 @@ export const OnboardingWizard: React.FC<Props> = ({ boot, onUpdateBoot, onFinish
                   <Volume2 size={12} />
                   Test Voice
                 </button>
+              </div>
+
+              <div>
+                <label style={{ fontSize: 11.5, color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>
+                  Microphone Input Device
+                </label>
+                <select
+                  className="input-field"
+                  value={settings.micDeviceId ?? ""}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    void updateSettings(
+                      { micDeviceId: raw === "" ? null : parseInt(raw, 10) },
+                      false,
+                    );
+                  }}
+                >
+                  <option value="">System Default Microphone</option>
+                  {boot.readiness.audioDevices.map((dev) => (
+                    <option key={dev.id} value={dev.id}>
+                      Device #{dev.id}: {dev.name}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>{boot.speechModels.runtimeNote}</div>
               {speechMsg && <div style={{ fontSize: 11.5, color: "#67E8F9" }}>{speechMsg}</div>}

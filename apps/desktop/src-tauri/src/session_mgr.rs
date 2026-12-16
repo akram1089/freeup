@@ -449,7 +449,7 @@ fn run_session_thread(
                 SessionCmd::StartListening => {
                     if active_mic.is_none() {
                         desktop::stop_speaking();
-                        match MicCapture::start(None) {
+                        match MicCapture::start(settings.mic_device_id) {
                             Ok(pair) => {
                                 active_mic = Some(pair);
                                 if let Ok(mut s) = snap.lock() {

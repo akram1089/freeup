@@ -19,6 +19,7 @@ import {
   Play,
   Power,
   Radio,
+  RefreshCw,
   RotateCcw,
   Send,
   Settings,
@@ -61,6 +62,7 @@ export const CommandHub: React.FC = () => {
   const [driveConfirmOpen, setDriveConfirmOpen] = useState(false);
   const [liveCaptions, setLiveCaptions] = useState<LiveTranscriptEvent[]>([]);
   const holdingMicRef = useRef(false);
+  const micDownAtRef = useRef(0);
 
   const loadBootstrap = useCallback(async () => {
     try {
@@ -167,36 +169,48 @@ export const CommandHub: React.FC = () => {
     }
   };
 
-  const handleMicDown = async () => {
-    holdingMicRef.current = true;
+  const handleTalkPointerDown = async (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
     setLocalError(null);
+    if (snap?.listening) {
+      holdingMicRef.current = false;
+      try {
+        await invoke("stop_listening");
+      } catch (err) {
+        setLocalError(String(err));
+      }
+      return;
+    }
+    holdingMicRef.current = true;
+    micDownAtRef.current = performance.now();
     try {
       await invoke("start_listening");
-    } catch (e) {
-      setLocalError(String(e));
+    } catch (err) {
+      holdingMicRef.current = false;
+      setLocalError(String(err));
+      return;
     }
-  };
-
-  const handleMicUp = async () => {
-    if (!holdingMicRef.current) return;
-    holdingMicRef.current = false;
-    try {
-      await invoke("stop_listening");
-    } catch (e) {
-      setLocalError(String(e));
-    }
-  };
-
-  const toggleMicClick = async () => {
-    setLocalError(null);
-    try {
-      if (snap?.listening) {
-        await invoke("stop_listening");
-      } else {
-        await invoke("start_listening");
+    const onRelease = () => {
+      window.removeEventListener("pointerup", onRelease);
+      window.removeEventListener("pointercancel", onRelease);
+      if (!holdingMicRef.current) return;
+      holdingMicRef.current = false;
+      const elapsed = performance.now() - micDownAtRef.current;
+      // Short click latches listening ON until next click; long hold stops on release
+      if (elapsed >= 320) {
+        void invoke("stop_listening").catch((err) => setLocalError(String(err)));
       }
-    } catch (e) {
-      setLocalError(String(e));
+    };
+    window.addEventListener("pointerup", onRelease);
+    window.addEventListener("pointercancel", onRelease);
+  };
+
+  const refreshMics = async () => {
+    try {
+      const readiness = await invoke<BootstrapPayload["readiness"]>("get_readiness");
+      setBoot((prev) => (prev ? { ...prev, readiness } : prev));
+    } catch (err) {
+      setLocalError(String(err));
     }
   };
 
@@ -407,6 +421,8 @@ export const CommandHub: React.FC = () => {
                 className={snap?.listening ? "btn btn-primary" : "btn"}
                 style={{
                   flex: 1,
+                  position: "relative",
+                  overflow: "hidden",
                   justifyContent: "space-between",
                   padding: "8px 12px",
                   borderColor: snap?.listening ? "rgba(34,211,238,0.8)" : undefined,
@@ -414,17 +430,26 @@ export const CommandHub: React.FC = () => {
                     ? `0 0 ${10 + micLevel * 22}px rgba(34,211,238,0.55)`
                     : undefined,
                 }}
-                onMouseDown={() => void handleMicDown()}
-                onMouseUp={() => void handleMicUp()}
-                onClick={() => {
-                  if (!holdingMicRef.current) void toggleMicClick();
-                }}
-                title="Hold or click to speak"
+                onPointerDown={(e) => void handleTalkPointerDown(e)}
+                title="Tap once to start & tap again to send — or press and hold to talk"
               >
+                {snap?.listening && (
+                  <span
+                    style={{
+                      position: "absolute",
+                      left: 0,
+                      bottom: 0,
+                      height: 3,
+                      width: `${Math.max(8, Math.round(micLevel * 100))}%`,
+                      background: "linear-gradient(90deg, #22D3EE, #10B981)",
+                      transition: "width 60ms linear",
+                    }}
+                  />
+                )}
                 <span style={{ display: "flex", alignItems: "center", gap: 7 }}>
                   {snap?.listening ? <Mic size={15} /> : <MicOff size={15} style={{ color: "#22D3EE" }} />}
                   <span style={{ fontWeight: 600 }}>
-                    {snap?.listening ? "Listening... release to send" : "Hold or Click to Talk"}
+                    {snap?.listening ? "Listening... tap or release to send" : "Click or Hold to Talk"}
                   </span>
                 </span>
                 <span className="kbd-pill">{settings?.talkShortcut || "Ctrl+Space"}</span>
@@ -440,6 +465,74 @@ export const CommandHub: React.FC = () => {
                 Live
               </button>
             </div>
+
+            {/* Microphone Selector Bar */}
+            {boot && (
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <Mic size={12} style={{ color: "#22D3EE", flexShrink: 0 }} />
+                <select
+                  className="input-field"
+                  style={{ padding: "4px 8px", fontSize: 11.5, flex: 1 }}
+                  value={settings?.micDeviceId ?? ""}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    void updateSettings(
+                      { micDeviceId: raw === "" ? null : parseInt(raw, 10) },
+                      false,
+                    );
+                  }}
+                  title="Choose Windows Microphone Input"
+                >
+                  <option value="">Mic: System Default</option>
+                  {boot.readiness.audioDevices.map((dev) => (
+                    <option key={dev.id} value={dev.id}>
+                      Mic #{dev.id}: {dev.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className="btn-icon"
+                  style={{ width: 24, height: 24 }}
+                  onClick={() => void refreshMics()}
+                  title="Refresh Microphones"
+                >
+                  <RefreshCw size={12} />
+                </button>
+              </div>
+            )}
+
+            {/* Whisper-local warning with 1-click Gemini Speech switch */}
+            {boot && settings?.voiceLocal && !settings.sttModel && !boot.speechModels.runtimeAvailable && (
+              <div
+                style={{
+                  padding: "6px 9px",
+                  borderRadius: 8,
+                  background: "rgba(245, 158, 11, 0.12)",
+                  border: "1px solid rgba(245, 158, 11, 0.4)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  fontSize: 11,
+                }}
+              >
+                <span style={{ color: "#FCD34D" }}>
+                  Offline Whisper server isn&apos;t running — switch to Gemini Speech?
+                </span>
+                <button
+                  className="btn btn-primary"
+                  style={{ padding: "3px 8px", fontSize: 10.5 }}
+                  onClick={() =>
+                    void updateSettings(
+                      { voiceLocal: false, sttModel: "gemini:gemini-3.1-flash-lite" },
+                      true,
+                    )
+                  }
+                >
+                  Use Gemini STT
+                </button>
+              </div>
+            )}
 
             <div style={{ position: "relative" }}>
               <textarea

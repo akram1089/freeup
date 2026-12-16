@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import {
   Cpu,
   Download,
@@ -16,7 +17,7 @@ import {
   Trash2,
   Volume2,
 } from "lucide-react";
-import type { AgentCliInfo, AppSettings, BootstrapPayload, RunningApp } from "../types";
+import type { AgentCliInfo, AppSettings, BootstrapPayload, MicTestReport, RunningApp } from "../types";
 import { OrbitalLogo } from "./OrbitalLogo";
 
 interface Props {
@@ -46,6 +47,18 @@ export const SettingsView: React.FC<Props> = ({ boot, onUpdateBoot }) => {
   const [clis, setClis] = useState<AgentCliInfo[] | null>(null);
   const [speechBusy, setSpeechBusy] = useState<string | null>(null);
   const [speechMsg, setSpeechMsg] = useState<string | null>(null);
+  const [micTesting, setMicTesting] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
+  const [micReport, setMicReport] = useState<MicTestReport | null>(null);
+
+  useEffect(() => {
+    const u = listen<number>("freeup://mic-level", (ev) => {
+      setMicLevel(ev.payload || 0);
+    });
+    return () => {
+      void u.then((f) => f());
+    };
+  }, []);
   const [newAppName, setNewAppName] = useState("");
   const [newAppNote, setNewAppNote] = useState("");
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
@@ -476,32 +489,196 @@ export const SettingsView: React.FC<Props> = ({ boot, onUpdateBoot }) => {
         {pane === "voice" && (
           <>
             <h2 className="font-display" style={{ margin: 0, fontSize: 18 }}>
-              Voice Input & On-Device Speech (STT / TTS)
+              Microphone, Voice Input &amp; Speech (STT / TTS)
             </h2>
+
+            {/* Microphone Selection & Live Input Test */}
+            <div className="glass-card" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <span style={{ fontWeight: 600, fontSize: 13, display: "flex", alignItems: "center", gap: 6 }}>
+                  <Mic size={14} style={{ color: "#22D3EE" }} />
+                  Microphone Input Device
+                </span>
+                <button
+                  className="btn"
+                  style={{ padding: "4px 9px", fontSize: 11 }}
+                  onClick={() =>
+                    void invoke<BootstrapPayload["readiness"]>("get_readiness").then((readiness) =>
+                      onUpdateBoot({ ...boot, readiness }),
+                    )
+                  }
+                >
+                  <RefreshCw size={12} />
+                  Refresh Microphones
+                </button>
+              </div>
+
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <select
+                  className="input-field"
+                  style={{ flex: 1 }}
+                  value={settings.micDeviceId ?? ""}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    void commit(
+                      { micDeviceId: raw === "" ? null : parseInt(raw, 10) },
+                      false,
+                      "Saved microphone choice",
+                    );
+                  }}
+                >
+                  <option value="">System Default Microphone (Windows Mapper)</option>
+                  {boot.readiness.audioDevices.map((dev) => (
+                    <option key={dev.id} value={dev.id}>
+                      Device #{dev.id}: {dev.name}
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  className="btn btn-primary"
+                  disabled={micTesting}
+                  onClick={async () => {
+                    setMicTesting(true);
+                    setMicReport(null);
+                    try {
+                      const res = await invoke<MicTestReport>("test_microphone", {
+                        deviceId: settings.micDeviceId ?? null,
+                      });
+                      setMicReport(res);
+                    } catch (e) {
+                      setMicReport({
+                        ok: false,
+                        deviceName: "Selected Mic",
+                        peak: 0,
+                        bytes: 0,
+                        error: String(e),
+                      });
+                    } finally {
+                      setMicTesting(false);
+                      setMicLevel(0);
+                    }
+                  }}
+                >
+                  {micTesting ? <Loader2 size={13} className="animate-spin-slow" /> : <Mic size={13} />}
+                  {micTesting ? "Listening (1.5s)..." : "Test Microphone"}
+                </button>
+              </div>
+
+              {/* Live VU bar */}
+              <div
+                style={{
+                  height: 7,
+                  borderRadius: 999,
+                  background: "var(--bg-input)",
+                  border: "1px solid var(--border-subtle)",
+                  overflow: "hidden",
+                }}
+              >
+                <div
+                  style={{
+                    width: `${Math.round(micLevel * 100)}%`,
+                    height: "100%",
+                    background: "linear-gradient(90deg, #2563EB, #22D3EE, #10B981)",
+                    transition: "width 60ms linear",
+                  }}
+                />
+              </div>
+
+              {micReport && (
+                <div
+                  style={{
+                    fontSize: 11.5,
+                    color: micReport.ok ? "#6EE7B7" : "#FCA5A5",
+                  }}
+                >
+                  {micReport.ok
+                    ? `${micReport.deviceName}: captured ${(micReport.bytes / 1024).toFixed(1)} KB, peak level ${Math.round(micReport.peak * 100)}%${micReport.peak < 0.03 ? " (very quiet — try speaking or selecting your headset mic)" : " ✓"}`
+                    : micReport.error || "Microphone test failed."}
+                </div>
+              )}
+            </div>
 
             <div className="glass-card" style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
               <ToggleRow
                 title="Prefer Offline / Local Speech Recognition"
-                desc="Runs speech-to-text locally without sending audio clips to cloud STT."
+                desc="Only use local on-device / loopback Whisper STT (never sends audio to cloud APIs)."
                 checked={settings.voiceLocal}
-                onChange={(v) => void commit({ voiceLocal: v }, true)}
+                onChange={(v) =>
+                  void commit(
+                    {
+                      voiceLocal: v,
+                      sttModel:
+                        !v && (!settings.sttModel || settings.sttModel === "whisper-local")
+                          ? "gemini:gemini-3.1-flash-lite"
+                          : settings.sttModel,
+                    },
+                    true,
+                  )
+                }
               />
+
+              {settings.voiceLocal && !settings.sttModel && (
+                <div
+                  style={{
+                    padding: "9px 11px",
+                    borderRadius: 9,
+                    background: "rgba(245, 158, 11, 0.12)",
+                    border: "1px solid rgba(245, 158, 11, 0.42)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                    fontSize: 12,
+                  }}
+                >
+                  <span style={{ color: "#FCD34D" }}>
+                    Local-only speech with no ONNX model selected expects a Whisper server on{" "}
+                    <span className="font-mono">127.0.0.1:8178</span>.
+                  </span>
+                  <button
+                    className="btn btn-primary"
+                    style={{ padding: "5px 10px", fontSize: 11.5 }}
+                    onClick={() =>
+                      void commit(
+                        { voiceLocal: false, sttModel: "gemini:gemini-3.1-flash-lite" },
+                        true,
+                        "Switched STT to Gemini",
+                      )
+                    }
+                  >
+                    Use Gemini Speech
+                  </button>
+                </div>
+              )}
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 <div>
                   <label style={{ fontSize: 11.5, color: "var(--text-secondary)", display: "block", marginBottom: 4 }}>
-                    Active On-Device STT Model
+                    Speech Recognition Backend (STT)
                   </label>
                   <select
                     className="input-field"
                     value={settings.sttModel}
-                    onChange={(e) => void commit({ sttModel: e.target.value }, true)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const isCloud = val.startsWith("gemini:") || val.startsWith("openai:");
+                      void commit(
+                        {
+                          sttModel: val,
+                          voiceLocal: isCloud ? false : val ? true : settings.voiceLocal,
+                        },
+                        true,
+                        "Updated speech engine",
+                      );
+                    }}
                   >
-                    <option value="">Auto / Provider Default</option>
-                    <option value="whisper-local">Local Whisper HTTP Server</option>
+                    <option value="">Auto (Gemini if configured / Provider Default)</option>
+                    <option value="gemini:gemini-3.1-flash-lite">Gemini Speech-to-Text (uses GEMINI_API_KEY)</option>
+                    <option value="whisper-local">Local Whisper HTTP Server (127.0.0.1:8178)</option>
                     {boot.speechModels.models.map((m) => (
                       <option key={m.id} value={m.id}>
-                        {m.name} {m.installed ? "(Installed)" : "(Download below)"}
+                        {m.name} {m.installed ? "(Installed Offline)" : "(Download below)"}
                       </option>
                     ))}
                   </select>

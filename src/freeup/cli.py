@@ -1502,6 +1502,13 @@ def serve_notes(cfg: Config) -> list[str]:
         # voice never goes to a company the app did not name.
         notes.append(f"speech-to-text {cfg.stt} has no key, using deepseek:asr")
         cfg.stt = "deepseek:asr"
+    elif (
+        not _vendor_has_key(cfg, cfg.stt)
+        and _key_vendor(cfg.provider) == "gemini"
+        and _vendor_has_key(cfg, cfg.provider)
+    ):
+        notes.append(f"speech-to-text {cfg.stt} has no key, using {DEFAULT_PING_MODELS['gemini']}")
+        cfg.stt = DEFAULT_PING_MODELS["gemini"]
     from_app = os.environ.get(APP_KEYS_ENV)
     key_vendor = _key_vendor(cfg.provider)
     if not _vendor_has_key(cfg, cfg.provider):

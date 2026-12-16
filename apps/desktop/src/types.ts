@@ -37,6 +37,7 @@ export interface AppSettings {
   privateApp: string;
   autoStartBrain: boolean;
   voiceLocal: boolean;
+  micDeviceId?: number | null;
   sttModel: string;
   voiceLanguage: string;
   voiceOn: boolean;
@@ -136,6 +137,14 @@ export interface SystemReadiness {
 export interface AudioInputDevice {
   id: number;
   name: string;
+}
+
+export interface MicTestReport {
+  ok: boolean;
+  deviceName: string;
+  peak: number;
+  bytes: number;
+  error?: string | null;
 }
 
 export interface ReadinessReport {

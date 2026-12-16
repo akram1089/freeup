@@ -153,7 +153,8 @@ pub struct AppSettings {
     pub private_app: String,
     pub auto_start_brain: bool,
     pub voice_local: bool,
-    pub stt_model: String, // "" | "whisper-local" | "parakeet:v3" | "canary:180m-flash" | "whisper:small" | "whisper:turbo"
+    pub mic_device_id: Option<u32>,
+    pub stt_model: String, // "" | "gemini:gemini-3.1-flash-lite" | "whisper-local" | "parakeet:v3" | "canary:180m-flash" | "whisper:small" | "whisper:turbo"
     pub voice_language: String,
     pub voice_on: bool,
     pub voice_engine: String, // "system" | "openai"
@@ -191,6 +192,7 @@ impl Default for AppSettings {
             private_app: String::new(),
             auto_start_brain: true,
             voice_local: false,
+            mic_device_id: None,
             stt_model: String::new(),
             voice_language: String::new(),
             voice_on: false,
@@ -241,6 +243,9 @@ impl AppSettings {
         }
         if self.voice_local {
             return Some("whisper-local".into());
+        }
+        if provider_spec(&self.provider).vendor == "gemini" {
+            return Some("gemini:gemini-3.1-flash-lite".into());
         }
         None
     }
