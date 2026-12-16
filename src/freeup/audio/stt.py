@@ -184,7 +184,17 @@ class GeminiTranscription:
     async def transcribe(self, pcm: bytes, rate: int) -> str:
         if self.key_missing:
             raise MissingSTTKey(self.name)
+        from ..providers.gemini import default_thinking
+        from .sources import resample
+
+        if rate != 16000:
+            pcm = resample(pcm, rate, 16000)
+            rate = 16000
         audio_b64 = base64.b64encode(pcm_to_wav(pcm, rate)).decode("ascii")
+        gen: dict = {"temperature": 0.0, "maxOutputTokens": 256}
+        thinking = default_thinking(self.model)
+        if thinking:
+            gen["thinkingConfig"] = dict(thinking)
         payload = {
             "contents": [
                 {
@@ -195,15 +205,15 @@ class GeminiTranscription:
                     ],
                 }
             ],
-            "generationConfig": {"temperature": 0.0, "maxOutputTokens": 256},
+            "generationConfig": gen,
         }
         t0 = time.perf_counter()
-        resp = await client(self.base_url).post(
-            f"{self.base_url}/models/{self.model}:generateContent",
-            headers={"x-goog-api-key": self._key, "content-type": "application/json"},
-            json=payload,
-            timeout=httpx.Timeout(30.0),
-        )
+        url = f"{self.base_url}/models/{self.model}:generateContent"
+        headers = {"x-goog-api-key": self._key, "content-type": "application/json"}
+        resp = await client(self.base_url).post(url, headers=headers, json=payload, timeout=httpx.Timeout(30.0))
+        if resp.status_code == 400 and "thinkingConfig" in gen:
+            gen.pop("thinkingConfig", None)
+            resp = await client(self.base_url).post(url, headers=headers, json=payload, timeout=httpx.Timeout(30.0))
         self.last_ms = (time.perf_counter() - t0) * 1000
         if resp.status_code >= 400:
             raise RuntimeError(f"STT HTTP {resp.status_code}: {_safe_error_text(resp.content, 200)}")

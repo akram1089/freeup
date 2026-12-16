@@ -511,8 +511,12 @@ fn run_session_thread(
                                 json!({ "state": "error", "error": msg, "visible": settings.show_buddy }),
                             );
                         } else {
-                            let _ = client.capture_once();
+                            // Kick off speech-to-text immediately, then capture latest frame in parallel
                             let _ = client.send_audio_end();
+                            if client.capture_once().is_ok() {
+                                last_frame_mapping = client.mapping_for(None);
+                                last_frame_at = Instant::now();
+                            }
                             if let Ok(mut s) = snap.lock() {
                                 s.listening = false;
                                 s.buddy_state = "thinking".into();
@@ -607,8 +611,8 @@ fn run_session_thread(
             break;
         }
 
-        // 4. Pump WebSocket events
-        match client.pump(Duration::from_millis(30)) {
+        // 4. Pump WebSocket events (8 ms keeps UI/mic responsive with minimal CPU)
+        match client.pump(Duration::from_millis(8)) {
             Ok(_) => {}
             Err(e) => {
                 if let Ok(mut s) = snap.lock() {
@@ -914,11 +918,12 @@ fn run_session_thread(
             .ok()
             .is_some_and(|s| s.current_task.is_some() || s.live);
         let interval = if active_now {
-            Duration::from_millis(450)
+            Duration::from_millis(400)
         } else {
-            Duration::from_millis(1200)
+            Duration::from_millis(2500)
         };
-        if last_frame_at.elapsed() >= interval {
+        // Skip background capture while mic is streaming audio so STT chunks never stall
+        if active_mic.is_none() && last_frame_at.elapsed() >= interval {
             if client.capture_once().is_ok() {
                 last_frame_mapping = client.mapping_for(None);
             }

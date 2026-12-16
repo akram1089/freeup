@@ -20,12 +20,49 @@ use crate::crypto_hmac;
 use crate::state::{ALL_KEY_ACCOUNTS, AppSettings, logs_dir, provider_spec};
 
 #[cfg(windows)]
+use std::os::windows::io::AsRawHandle;
+#[cfg(windows)]
 use std::os::windows::process::CommandExt;
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
+#[cfg(windows)]
+fn attach_kill_on_close_job(child: &Child) -> isize {
+    use windows::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation, SetInformationJobObject,
+    };
+    unsafe {
+        let Ok(job) = CreateJobObjectW(None, None) else {
+            return 0;
+        };
+        let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+        info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        if SetInformationJobObject(
+            job,
+            JobObjectExtendedLimitInformation,
+            &info as *const _ as *const _,
+            size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+        )
+        .is_err()
+        {
+            let _ = CloseHandle(job);
+            return 0;
+        }
+        let proc_handle = HANDLE(child.as_raw_handle() as *mut _);
+        if AssignProcessToJobObject(job, proc_handle).is_err() {
+            let _ = CloseHandle(job);
+            return 0;
+        }
+        job.0 as isize
+    }
+}
+
 pub struct ManagedBrain {
     child: Child,
+    #[cfg(windows)]
+    job_handle: isize,
     pub owner_token: String,
     pub url: String,
     pub key_fingerprint: String,
@@ -36,6 +73,15 @@ impl Drop for ManagedBrain {
         drop(self.child.stdin.take());
         let _ = self.child.kill();
         let _ = self.child.wait();
+        #[cfg(windows)]
+        if self.job_handle != 0 {
+            unsafe {
+                let _ = windows::Win32::Foundation::CloseHandle(
+                    windows::Win32::Foundation::HANDLE(self.job_handle as *mut _),
+                );
+            }
+            self.job_handle = 0;
+        }
     }
 }
 
@@ -354,6 +400,8 @@ impl BrainSupervisor {
         let mut child = cmd
             .spawn()
             .map_err(|e| format!("Failed to start FreeUp brain ({}): {e}", python.display()))?;
+        #[cfg(windows)]
+        let job_handle = attach_kill_on_close_job(&child);
 
         // Drain brain stderr into %LOCALAPPDATA%\FreeUp\Logs\brain.log with redaction
         if let Some(stderr) = child.stderr.take() {
@@ -396,11 +444,21 @@ impl BrainSupervisor {
         }
         if !up {
             let _ = child.kill();
+            #[cfg(windows)]
+            if job_handle != 0 {
+                unsafe {
+                    let _ = windows::Win32::Foundation::CloseHandle(
+                        windows::Win32::Foundation::HANDLE(job_handle as *mut _),
+                    );
+                }
+            }
             return Err("Timed out waiting for FreeUp brain to listen on loopback.".into());
         }
 
         *guard = Some(ManagedBrain {
             child,
+            #[cfg(windows)]
+            job_handle,
             owner_token: owner_token.clone(),
             url: settings.brain_url.clone(),
             key_fingerprint: fp,

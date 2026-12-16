@@ -29,6 +29,6 @@ freeup-client-core = { path = "../../../crates/core" }
 freeup-protocol = { path = "../../../crates/protocol" }
 freeup-windows = { path = "../../../crates/windows" }
 freeup-lines = { path = "../../../crates/brain/lines" }
-windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
 
 [workspace]

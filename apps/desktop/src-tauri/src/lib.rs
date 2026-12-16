@@ -691,7 +691,51 @@ fn setup_shortcuts(app: &AppHandle, talk_key: &str, hub_key: &str) {
     let _ = chosen_talk;
 }
 
+#[cfg(windows)]
+struct SingleInstanceGuard(windows::Win32::Foundation::HANDLE);
+
+#[cfg(windows)]
+impl Drop for SingleInstanceGuard {
+    fn drop(&mut self) {
+        if !self.0.is_invalid() {
+            unsafe {
+                let _ = windows::Win32::Foundation::CloseHandle(self.0);
+            }
+        }
+    }
+}
+
+#[cfg(windows)]
+fn acquire_single_instance() -> Option<SingleInstanceGuard> {
+    use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
+    use windows::Win32::System::Threading::CreateMutexW;
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SW_SHOW, SetForegroundWindow, ShowWindow};
+    use windows::core::w;
+    unsafe {
+        let Ok(handle) = CreateMutexW(None, false, w!("Local\\FreeUpDesktopSingletonByTufailAkram")) else {
+            return Some(SingleInstanceGuard(windows::Win32::Foundation::HANDLE::default()));
+        };
+        if GetLastError() == ERROR_ALREADY_EXISTS {
+            let _ = windows::Win32::Foundation::CloseHandle(handle);
+            if let Ok(hwnd) = FindWindowW(None, w!("FreeUp"))
+                && !hwnd.0.is_null()
+            {
+                let _ = ShowWindow(hwnd, SW_SHOW);
+                let _ = SetForegroundWindow(hwnd);
+            }
+            return None;
+        }
+        Some(SingleInstanceGuard(handle))
+    }
+}
+
 pub fn run() {
+    #[cfg(windows)]
+    let _instance_guard = match acquire_single_instance() {
+        Some(g) => g,
+        None => return,
+    };
+
     let app_state = AppState::new();
     let init_settings = app_state
         .settings
