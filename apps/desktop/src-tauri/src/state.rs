@@ -214,7 +214,7 @@ impl AppSettings {
     pub fn load() -> Self {
         let path = app_data_dir().join("settings.json");
         if let Ok(raw) = fs::read_to_string(&path)
-            && let Ok(parsed) = serde_json::from_str::<AppSettings>(&raw)
+            && let Ok(parsed) = serde_json::from_str::<AppSettings>(raw.trim_start_matches('\u{feff}'))
         {
             return parsed;
         }

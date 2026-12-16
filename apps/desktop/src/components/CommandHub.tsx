@@ -214,6 +214,20 @@ export const CommandHub: React.FC = () => {
     }
   };
 
+  const autoDetectMic = async () => {
+    setLocalError(null);
+    try {
+      const id = await invoke<number | null>("find_working_microphone");
+      if (id === null || id === undefined) {
+        setLocalError("No working microphone delivered audio frames. Check Windows Sound settings.");
+        return;
+      }
+      await updateSettings({ micDeviceId: id }, false);
+    } catch (err) {
+      setLocalError(String(err));
+    }
+  };
+
   const toggleLive = async () => {
     if (!snap) return;
     setLocalError(null);
@@ -490,6 +504,14 @@ export const CommandHub: React.FC = () => {
                     </option>
                   ))}
                 </select>
+                <button
+                  className="btn-icon"
+                  style={{ width: 24, height: 24 }}
+                  onClick={() => void autoDetectMic()}
+                  title="Auto-Detect Working Microphone"
+                >
+                  <Sparkles size={12} style={{ color: "#22D3EE" }} />
+                </button>
                 <button
                   className="btn-icon"
                   style={{ width: 24, height: 24 }}

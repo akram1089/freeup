@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Shield,
   Sliders,
+  Sparkles,
   Stethoscope,
   Trash2,
   Volume2,
@@ -499,18 +500,49 @@ export const SettingsView: React.FC<Props> = ({ boot, onUpdateBoot }) => {
                   <Mic size={14} style={{ color: "#22D3EE" }} />
                   Microphone Input Device
                 </span>
-                <button
-                  className="btn"
-                  style={{ padding: "4px 9px", fontSize: 11 }}
-                  onClick={() =>
-                    void invoke<BootstrapPayload["readiness"]>("get_readiness").then((readiness) =>
-                      onUpdateBoot({ ...boot, readiness }),
-                    )
-                  }
-                >
-                  <RefreshCw size={12} />
-                  Refresh Microphones
-                </button>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <button
+                    className="btn"
+                    style={{ padding: "4px 9px", fontSize: 11 }}
+                    disabled={micTesting}
+                    onClick={async () => {
+                      setMicTesting(true);
+                      try {
+                        const found = await invoke<number | null>("find_working_microphone");
+                        if (found !== null && found !== undefined) {
+                          await commit({ micDeviceId: found }, false, `Selected working mic #${found}`);
+                          const res = await invoke<MicTestReport>("test_microphone", { deviceId: found });
+                          setMicReport(res);
+                        } else {
+                          setMicReport({
+                            ok: false,
+                            deviceName: "Auto-Detect",
+                            peak: 0,
+                            bytes: 0,
+                            error: "No live audio frames arrived from any listed microphone.",
+                          });
+                        }
+                      } finally {
+                        setMicTesting(false);
+                      }
+                    }}
+                  >
+                    <Sparkles size={12} style={{ color: "#22D3EE" }} />
+                    Auto-Detect
+                  </button>
+                  <button
+                    className="btn"
+                    style={{ padding: "4px 9px", fontSize: 11 }}
+                    onClick={() =>
+                      void invoke<BootstrapPayload["readiness"]>("get_readiness").then((readiness) =>
+                        onUpdateBoot({ ...boot, readiness }),
+                      )
+                    }
+                  >
+                    <RefreshCw size={12} />
+                    Refresh Microphones
+                  </button>
+                </div>
               </div>
 
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>

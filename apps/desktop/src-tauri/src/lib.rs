@@ -356,6 +356,13 @@ async fn test_microphone(app: AppHandle, device_id: Option<u32>) -> Result<audio
 }
 
 #[tauri::command]
+async fn find_working_microphone() -> Result<Option<u32>, String> {
+    tauri::async_runtime::spawn_blocking(audio::find_working_input_device)
+        .await
+        .map_err(|e| format!("Mic scan failed: {e}"))
+}
+
+#[tauri::command]
 fn save_api_key(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -783,6 +790,7 @@ pub fn run() {
             clear_drawings,
             test_voice,
             test_microphone,
+            find_working_microphone,
             save_api_key,
             delete_api_key,
             check_api_key,

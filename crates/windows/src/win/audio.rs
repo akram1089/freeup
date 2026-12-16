@@ -180,6 +180,32 @@ pub fn test_input_device(
     }
 }
 
+/// Probe listed Windows input devices briefly and pick the best live microphone
+/// (`bytes > 0`), preferring non-virtual hardware mics and higher signal level.
+pub fn find_working_input_device() -> Option<u32> {
+    let devs = list_input_devices();
+    let mut best: Option<(i32, u32)> = None;
+    for d in devs {
+        let rep = test_input_device(Some(d.id), 350, |_| {});
+        if !rep.ok || rep.bytes == 0 {
+            continue;
+        }
+        let lower = d.name.to_ascii_lowercase();
+        let is_virtual = lower.contains("iriun")
+            || lower.contains("virtual")
+            || lower.contains("stereo mix")
+            || lower.contains("mapper");
+        let mut score = if is_virtual { 10 } else { 100 };
+        if rep.peak > 0.001 {
+            score += 50 + (rep.peak * 100.0) as i32;
+        }
+        if best.is_none_or(|(bs, _)| score > bs) {
+            best = Some((score, d.id));
+        }
+    }
+    best.map(|(_, id)| id)
+}
+
 pub struct AudioChunkEvent {
     pub pcm16: Vec<u8>,
     pub level: f64,
@@ -499,5 +525,29 @@ fn run_player_loop(wake: HANDLE, queue: Arc<Mutex<VecDeque<Vec<u8>>>>, stop: Arc
             let _ = waveOutUnprepareHeader(hwo, &mut *item.hdr, size_of::<WAVEHDR>() as u32);
         }
         let _ = waveOutClose(hwo);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "uses real Windows audio hardware on the local machine"]
+    fn probe_real_windows_mics() {
+        let devs = list_input_devices();
+        println!("WinMM input devices: {}", devs.len());
+        for d in &devs {
+            let rep = test_input_device(Some(d.id), 600, |_| {});
+            println!(
+                "  id={} name={:?} -> ok={} bytes={} peak={:.4} err={:?}",
+                d.id, d.name, rep.ok, rep.bytes, rep.peak, rep.error
+            );
+        }
+        let def = test_input_device(None, 600, |_| {});
+        println!(
+            "  default (WAVE_MAPPER) -> ok={} bytes={} peak={:.4} err={:?}",
+            def.ok, def.bytes, def.peak, def.error
+        );
     }
 }

@@ -419,6 +419,8 @@ fn run_session_thread(
 
     let audio_player = AudioPlayer::start().ok();
     let mut active_mic: Option<(MicCapture, Receiver<win::audio::AudioChunkEvent>)> = None;
+    let mut mic_bytes_sent: usize = 0;
+    let mut mic_started_at: Option<Instant> = None;
     let mut last_frame_at = Instant::now();
     let mut last_cursor = current_cursor();
     let mut last_cursor_emit = Instant::now();
@@ -452,6 +454,8 @@ fn run_session_thread(
                         match MicCapture::start(settings.mic_device_id) {
                             Ok(pair) => {
                                 active_mic = Some(pair);
+                                mic_bytes_sent = 0;
+                                mic_started_at = Some(Instant::now());
                                 if let Ok(mut s) = snap.lock() {
                                     s.listening = true;
                                     s.buddy_state = "listening".into();
@@ -467,6 +471,8 @@ fn run_session_thread(
                             Err(e) => {
                                 if let Ok(mut s) = snap.lock() {
                                     s.last_error = Some(e);
+                                    s.buddy_state = "error".into();
+                                    s.label = "Mic Error".into();
                                 }
                                 emit_sync(&snap);
                             }
@@ -474,20 +480,51 @@ fn run_session_thread(
                     }
                 }
                 SessionCmd::StopListening => {
-                    if active_mic.take().is_some() {
-                        let _ = client.capture_once();
-                        let _ = client.send_audio_end();
-                        if let Ok(mut s) = snap.lock() {
-                            s.listening = false;
-                            s.buddy_state = "thinking".into();
-                            s.label = "Thinking".into();
+                    if let Some((cap, rx)) = active_mic.take() {
+                        while let Ok(chunk) = rx.try_recv() {
+                            mic_bytes_sent += chunk.pcm16.len();
+                            let _ = client.send_audio_chunk(&chunk.pcm16);
                         }
-                        emit_sync(&snap);
+                        drop(cap);
+                        while let Ok(chunk) = rx.try_recv() {
+                            mic_bytes_sent += chunk.pcm16.len();
+                            let _ = client.send_audio_chunk(&chunk.pcm16);
+                        }
+                        let held_ms = mic_started_at.take().map(|t| t.elapsed().as_millis()).unwrap_or(0);
                         let _ = app.emit("freeup://mic-level", 0.0f64);
-                        let _ = app.emit(
-                            "freeup://overlay-state",
-                            json!({ "state": "thinking", "visible": settings.show_buddy }),
-                        );
+
+                        if mic_bytes_sent == 0 {
+                            let msg = if held_ms >= 280 {
+                                "Selected microphone sent no audio frames (it may be disconnected, sleeping, or muted). Switch to 'Microphone Array (Realtek)' or click Auto-Detect Mic."
+                            } else {
+                                "Tap was too brief for audio capture — tap once to start & tap again to finish, or hold Ctrl+Space longer."
+                            };
+                            if let Ok(mut s) = snap.lock() {
+                                s.listening = false;
+                                s.buddy_state = "error".into();
+                                s.label = "No Mic Audio".into();
+                                s.last_error = Some(msg.into());
+                            }
+                            emit_sync(&snap);
+                            let _ = app.emit(
+                                "freeup://overlay-state",
+                                json!({ "state": "error", "error": msg, "visible": settings.show_buddy }),
+                            );
+                        } else {
+                            let _ = client.capture_once();
+                            let _ = client.send_audio_end();
+                            if let Ok(mut s) = snap.lock() {
+                                s.listening = false;
+                                s.buddy_state = "thinking".into();
+                                s.label = "Thinking".into();
+                            }
+                            emit_sync(&snap);
+                            let _ = app.emit(
+                                "freeup://overlay-state",
+                                json!({ "state": "thinking", "visible": settings.show_buddy }),
+                            );
+                        }
+                        mic_bytes_sent = 0;
                     }
                 }
                 SessionCmd::SetLive { on, speak, provider } => {
@@ -552,6 +589,7 @@ fn run_session_thread(
         if let Some((_, rx)) = active_mic.as_ref() {
             let mut latest_level = None;
             while let Ok(chunk) = rx.try_recv() {
+                mic_bytes_sent += chunk.pcm16.len();
                 latest_level = Some(chunk.level);
                 let _ = client.send_audio_chunk(&chunk.pcm16);
             }
@@ -625,6 +663,7 @@ fn run_session_thread(
                     if let Ok(mut s) = snap.lock() {
                         s.last_error = Some(err.message.clone());
                         s.buddy_state = "error".into();
+                        s.label = "Error".into();
                     }
                     let _ = app.emit(
                         "freeup://overlay-state",
