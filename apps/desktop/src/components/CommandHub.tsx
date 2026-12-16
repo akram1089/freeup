@@ -408,23 +408,35 @@ export const CommandHub: React.FC = () => {
                 borderColor: "rgba(239, 68, 68, 0.45)",
                 background: "rgba(239, 68, 68, 0.12)",
                 display: "flex",
-                alignItems: "flex-start",
-                justifyContent: "space-between",
-                gap: 8,
+                flexDirection: "column",
+                gap: 6,
               }}
             >
-              <div style={{ display: "flex", gap: 7, color: "#FCA5A5", fontSize: 11.5 }}>
-                <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 2 }} />
-                <span>{localError || snap?.lastError}</span>
+              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                <div style={{ display: "flex", gap: 7, color: "#FCA5A5", fontSize: 11.5 }}>
+                  <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 2 }} />
+                  <span>{localError || snap?.lastError}</span>
+                </div>
+                <button
+                  className="btn-icon"
+                  style={{ width: 22, height: 22 }}
+                  onClick={() => setLocalError(null)}
+                  title="Dismiss"
+                >
+                  <XCircle size={13} />
+                </button>
               </div>
-              <button
-                className="btn-icon"
-                style={{ width: 22, height: 22 }}
-                onClick={() => setLocalError(null)}
-                title="Dismiss"
-              >
-                <XCircle size={13} />
-              </button>
+              {((localError || snap?.lastError || "").toLowerCase().includes("microphone") ||
+                (localError || snap?.lastError || "").toLowerCase().includes("no audio")) && (
+                <button
+                  className="btn btn-primary"
+                  style={{ padding: "4px 9px", fontSize: 11, alignSelf: "flex-start" }}
+                  onClick={() => void autoDetectMic()}
+                >
+                  <Sparkles size={11} />
+                  Switch to Working Mic Automatically
+                </button>
+              )}
             </div>
           )}
 
