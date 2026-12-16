@@ -1,0 +1,146 @@
+# FreeUp by Tufail Akram — CI Merge Gate
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  RUST_TOOLCHAIN: "1.99.0"
+  PYTHONDONTWRITEBYTECODE: "1"
+  CARGO_TERM_COLOR: never
+
+jobs:
+  schema:
+    name: schema
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Protocol schema and brain frames validate
+        run: |
+          python -m pip install --disable-pip-version-check -e ".[dev]"
+          python -m pytest -p no:cacheprovider tests/test_protocol_spec.py
+
+  python:
+    name: python-${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: windows-latest }
+          - { name: ubuntu, os: ubuntu-latest }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Brain unit and protocol tests
+        run: |
+          python -m pip install --disable-pip-version-check -e ".[dev]"
+          python -m pytest -p no:cacheprovider
+
+  rust:
+    name: rust-windows
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy --no-self-update
+          rustup default "$RUST_TOOLCHAIN"
+      - name: Clippy and Rust workspace tests
+        run: |
+          python -m pip install --disable-pip-version-check -e ".[dev]"
+          FREEUP_PYTHON="$(python -c 'import sys; print(sys.executable)')"
+          export FREEUP_PYTHON
+          cargo clippy --manifest-path Cargo.toml --workspace --all-targets -- -D warnings
+          cargo test --manifest-path Cargo.toml
+      - name: Windows end to end on desktop (fixture app, UIA, capture, hooks)
+        env:
+          FREEUP_WINDOWS_E2E: "1"
+        run: |
+          e2e() { cargo test --manifest-path Cargo.toml -p freeup-windows --test e2e_windows -- "$@"; }
+          tests=$(e2e --list --format terse | sed -n 's/: test$//p')
+          [ -n "$tests" ] || { echo "no e2e tests listed"; exit 1; }
+          for t in $tests; do
+            echo "== $t"
+            e2e --exact "$t" --test-threads=1 --nocapture
+          done
+
+  desktop:
+    name: desktop-windows
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@395ad327a236cbd8b2869012c2dd6834e6cbd689  # v6.1.0
+        with:
+          node-version: "22"
+      - name: Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy --no-self-update
+          rustup default "$RUST_TOOLCHAIN"
+      - name: Build FreeUp Desktop frontend & Tauri app
+        shell: pwsh
+        run: |
+          Set-Location apps/desktop
+          npm ci
+          npm run build
+          cargo check --manifest-path src-tauri/Cargo.toml
+
+  msi:
+    name: msi
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+          rustup default "$RUST_TOOLCHAIN"
+      - name: Build the MSI
+        shell: pwsh
+        run: crates/windows/packaging/build-msi.ps1 -HostPython python
+      - name: Install, check and remove the MSI
+        shell: pwsh
+        run: |
+          $msi = @(Get-ChildItem crates/windows/packaging/out -Filter "FreeUp-*-x64.msi")
+          if ($msi.Count -ne 1) { throw "expected one built MSI, found $($msi.Count)" }
+          crates/windows/packaging/check-msi.ps1 -Msi $msi[0].FullName

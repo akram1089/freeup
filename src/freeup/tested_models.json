@@ -1,0 +1,8 @@
+{
+  "about": "Models that passed the FreeUp benchmark (item 395). freeup models marks them 'tested with FreeUp'. Add an id only after it passes the benchmark.",
+  "updated": "2026-12-15",
+  "models": {
+    "openrouter": [],
+    "vercel": []
+  }
+}
