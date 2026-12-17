@@ -1,6 +1,6 @@
 <div align="center">
   <a href="https://github.com/akram1089/freeup">
-    <img src="assets/freeup-hero.png" alt="FreeUp — Native AI Voice &amp; Screen Assistant for Windows" width="100%" />
+    <img src="assets/freeup-hero.png" alt="FreeUp Desktop Command Hub and FreeUp Studio running natively on Windows" width="100%" />
   </a>
 
   <h1>FreeUp</h1>
@@ -54,11 +54,11 @@
 
 | Planned Demo Segment | Experience Shown | Implementation Anchor |
 | :--- | :--- | :--- |
-| **1. Command Hub & Voice** | Hold `Ctrl+Space` or click Talk in the tray popover to stream voice (`WASAPI` / `WinMM`) and run a task or Live session. | [`CommandHub.tsx`](apps/desktop/src/components/CommandHub.tsx) |
-| **2. Orbital Overlay** | 60 fps click-through Cobalt & Cyan canvas reacting to mic RMS audio, target sonar ripples, and cursor motion. | [`OrbitalOverlay.tsx`](apps/desktop/src/components/OrbitalOverlay.tsx) |
-| **3. Guide Visual Annotations** | Floating boxes, arrows, numbered steps, highlights, speech bubbles, and answer cards without posting input. | [`OrbitalOverlay.tsx`](apps/desktop/src/components/OrbitalOverlay.tsx) |
-| **4. Safety Confirmation Pill** | Focus-safe (`WS_EX_NOACTIVATE`) amber prompt with fail-closed countdown before risky actions run. | [`ConfirmPill.tsx`](apps/desktop/src/components/ConfirmPill.tsx) |
-| **5. FreeUp Studio** | 5-step Setup Wizard, 7-pane Settings (`Models & Vault`, `Voice & STT`, etc.), and 6-Clock latency telemetry. | [`StudioWindow.tsx`](apps/desktop/src/components/StudioWindow.tsx) |
+| **1. Command Hub & Voice** | Hold `Ctrl+Space` or tap `Talk` inside the unified Skydive composer with inline WASAPI/WinMM mic switcher, 5-bar waveform, and `Live` stream toggle. | [`CommandHub.tsx`](apps/desktop/src/components/CommandHub.tsx) |
+| **2. Floating Orb Overlay** | 60 fps click-through matte aperture orb with voice wave halo, edge-clamped frosted status pill, and target ripples. | [`OrbitalOverlay.tsx`](apps/desktop/src/components/OrbitalOverlay.tsx) |
+| **3. Guide Visual Annotations** | Clean architectural boxes, arrows, numbered steps, highlights, speech pills, and answer cards without posting input. | [`OrbitalOverlay.tsx`](apps/desktop/src/components/OrbitalOverlay.tsx) |
+| **4. Safety Confirmation Sheet** | Focus-safe (`WS_EX_NOACTIVATE`) frosted confirmation sheet with `Deny` / `Allow` and auto-deny countdown bar. | [`ConfirmPill.tsx`](apps/desktop/src/components/ConfirmPill.tsx) |
+| **5. FreeUp Studio** | Minimalist Graphite sidebar with 6-Clock latency telemetry inspector, 7 grouped Settings panes, and 5-step Setup Wizard. | [`StudioWindow.tsx`](apps/desktop/src/components/StudioWindow.tsx) |
 
 ---
 
@@ -89,10 +89,10 @@ Instead of blindly guessing pixel coordinates from screenshots alone, FreeUp pai
 - **Optional / Experimental:** **Ollama**, **LM Studio**, **vLLM / OpenAI-compatible** local/self-hosted servers, plus **Codex CLI (`chatgpt:` / `codex:`)** *(Note: Codex CLI trust checks currently skip automatic lookup on Windows in `freeup doctor`)*.
 - **Built-in Zero-Setup Demo:** **Offline Demo (`fake:demo`)** runs a scripted flow locally with zero API keys, zero network traffic, and zero real mouse/keyboard injection.
 
-### Orbital Desktop Experience
-- **Built-in:** Non-blocking, click-through **60 fps Orbital Overlay** with spring-physics cursor ring, audio-reactive waveform feedback, and target lock sonar ripples.
-- **Built-in:** Rich **visual drawing annotations** rendered cleanly across your screen — `box`, `highlight`, `circle`, `ellipse`, `arrow`, `line`, `step`, `pill`, visual speech bubbles, and dismissible answer `card` overlays.
-- **Built-in:** Frosted **Cobalt & Cyan** dark/light/system themes across **Command Hub**, **ConfirmPill**, and **FreeUp Studio**.
+### Skydive-Inspired Desktop Experience
+- **Built-in:** Unified **Command Hub** companion composer combining prompt input, inline WASAPI/WinMM mic picker + Auto-Detect, 5-bar acoustic visualizer, segmented `Dry-run · Safe · Drive · Guide` mode switcher, `Live` toggle, and high-contrast circular Send / Stop controls.
+- **Built-in:** Non-blocking, click-through **60 fps Floating Orb Overlay** with a matte aperture orb, voice waveform ring, edge-clamped frosted status pill, target lock ripples, and zero-input **Guide** drawing annotations (`box`, `highlight`, `circle`, `ellipse`, `arrow`, `line`, `step`, `pill`, speech pills, and answer `card` overlays).
+- **Built-in:** Minimalist monochrome **Graphite Dark**, **Crisp Light**, and **System Default** themes with Segoe UI Variable typography and clean 1px hairlines across **Command Hub**, **ConfirmPill**, and **FreeUp Studio**.
 
 ### Safety-First Automation
 - **Built-in:** Four distinct operating modes — **Dry-run** (plan only, no input), **Safe / Background** (focus-safe UIA & posted messages, pauses on risky actions), **Drive** (unattended `SendInput` with explicit consent), and **Guide** (visual annotations only — client rejects all click/type lines).
@@ -128,22 +128,36 @@ flowchart LR
 
 ## Screenshots
 
-> **TODO (Screenshots Needed):** Only [`assets/freeup-hero.png`](assets/freeup-hero.png) and [`assets/freeup-icon.png`](assets/freeup-icon.png) are currently tracked in [`assets/`](assets). Capture and commit genuine screenshots into `assets/screenshots/` for each view below, then replace each placeholder comment cleanly.
+Captured directly from `freeup-desktop.exe` running natively on Windows 11:
 
-<details open>
-<summary><strong>Planned Gallery Slots (7 Core Views)</strong></summary>
+<table>
+  <tr>
+    <td align="center" width="38%">
+      <img src="assets/screenshots/command-hub.png" alt="FreeUp Command Hub" width="280" /><br />
+      <strong>Command Hub</strong><br />
+      <sub>Segmented modes, unified composer, mic bar, Live &amp; Hold-to-Talk</sub>
+    </td>
+    <td align="center" width="62%">
+      <img src="assets/screenshots/studio-history.png" alt="FreeUp Studio Run History & 6-Clock Telemetry" width="520" /><br />
+      <strong>FreeUp Studio &mdash; Run History &amp; 6-Clock Telemetry</strong><br />
+      <sub>Master-detail step trace with See / Send / Think / Act / Settle / Verify bars</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="assets/screenshots/studio-onboarding.png" alt="FreeUp Studio Setup Wizard" width="420" /><br />
+      <strong>FreeUp Studio &mdash; 5-Step Setup Wizard</strong><br />
+      <sub>Guided onboarding, mode overview, Vault setup, readiness, and disclosure</sub>
+    </td>
+    <td align="center">
+      <img src="assets/screenshots/studio-settings.png" alt="FreeUp Studio Settings" width="420" /><br />
+      <strong>FreeUp Studio &mdash; Grouped Settings (7 Panes)</strong><br />
+      <sub>General &amp; Overlay, Models &amp; Vault, Voice &amp; STT, Safety, Shortcuts, Privacy</sub>
+    </td>
+  </tr>
+</table>
 
-| View | File Path to Add | What to Capture |
-| :--- | :--- | :--- |
-| **1. Command Hub (`main`)** | `assets/screenshots/command-hub.png` | Tray popover showing Push-to-Talk, mic selector dropdown, Live toggle, task composer, and mode pills. |
-| **2. Orbital Overlay (`overlay`)** | `assets/screenshots/orbital-overlay.png` | Transparent cursor ring, mic-reactive waveform / target sonar ripple on a real Windows desktop. |
-| **3. Guide Mode Annotations** | `assets/screenshots/guide-annotations.png` | Highlight box, numbered `step` badge, arrow, and floating answer card over a desktop window. |
-| **4. Safety Confirmation (`confirm`)** | `assets/screenshots/confirm-pill.png` | Amber `ConfirmPill` prompt displaying action summary, Approve/Deny buttons, and auto-deny bar. |
-| **5. Studio — History & 6 Clocks** | `assets/screenshots/studio-history.png` | Run history trace breaking down `See`, `Send`, `Think`, `Act`, `App Settle`, and `Check` timings. |
-| **6. Studio — Settings (7 Panes)** | `assets/screenshots/studio-settings.png` | `Models & Vault`, `Voice & STT` (WASAPI mic test + ONNX STT install), and `Safety & Drive` panels. |
-| **7. Studio — Setup Wizard** | `assets/screenshots/studio-onboarding.png` | Guided 5-step onboarding wizard with Windows Readiness & AI Data Disclosure check. |
-
-</details>
+> **TODO (Remaining Live-Action Captures Needed):** Live interactive captures of the click-through **Guide mode overlay** (`assets/screenshots/guide-annotations.png`), **Safety `ConfirmPill` prompt** (`assets/screenshots/confirm-pill.png`), and a full video/GIF recording (`assets/freeup-demo.gif`) are still left to record in action.
 
 ---
 
@@ -405,14 +419,15 @@ cargo test --manifest-path Cargo.toml -p freeup-windows --test e2e_windows -- --
 
 ### Available
 - Native Windows `Windows.Graphics.Capture` + `IUIAutomation` grounding + `SendInput` & Background UIA/message dispatch
-- Tauri v2 + React 19 Windows Desktop app (`Command Hub`, 60 fps `OrbitalOverlay`, `ConfirmPill`, `StudioWindow` with 7 Settings panes, 5-step Setup Wizard, 6-Clock History)
+- Tauri v2 + React 19 Windows Desktop app (`Command Hub`, 60 fps Floating Orb overlay, `ConfirmPill`, and `StudioWindow` in minimalist Graphite Dark / Crisp Light themes)
+- Genuine `Command Hub` & `FreeUp Studio` desktop screenshots and hero showcase committed in [`assets/`](assets)
 - Multi-provider adapters (`OpenRouter`, `OpenAI`, `Anthropic`, `Gemini`, `DeepSeek`, `Ollama`, `Codex CLI`, `Offline Demo`) + Live audio adapters (`gemini-live`, `openai-realtime`, `qwen-omni`)
 - Native WASAPI + WinMM 24 kHz mic capture with dead-mic detection & 1-click auto-switch, plus optional on-device ONNX STT
 - Safety guardrails (`Dry-run`, `Safe/Background`, `Drive` consent, `Guide` annotations, `ConfirmPill`, `Esc × 2`, takeover detection, `Private Mode`, Windows Credential Manager)
 - Automated CI across Python, Rust, Windows E2E, Tauri Desktop, and MSI packaging tests
 
 ### In Progress
-- Capturing genuine product screenshots and an end-to-end demo recording for documentation (`assets/`)
+- Recording an end-to-end video/GIF demo plus live-action captures of Guide annotations and `ConfirmPill` (`assets/`)
 - Publishing signed/verified first GitHub Release installers (`FreeUp-windows-x64.msi` via [`.github/workflows/release.yml`](.github/workflows/release.yml) and Tauri bundle assets)
 
 ### Planned
