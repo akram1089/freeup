@@ -14,8 +14,8 @@
       {
         "label": "main",
         "title": "FreeUp",
-        "width": 396,
-        "height": 640,
+        "width": 412,
+        "height": 648,
         "resizable": false,
         "decorations": false,
         "transparent": true,
@@ -56,9 +56,9 @@
       },
       {
         "label": "studio",
-        "title": "FreeUp Studio — Settings & Telemetry",
-        "width": 920,
-        "height": 650,
+        "title": "FreeUp Studio",
+        "width": 960,
+        "height": 672,
         "minWidth": 780,
         "minHeight": 540,
         "decorations": true,

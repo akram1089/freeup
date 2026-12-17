@@ -7,91 +7,120 @@ interface Props {
   micLevel?: number;
 }
 
-const STATE_PALETTE: Record<BuddyState, { primary: string; secondary: string; glow: string }> = {
-  idle: { primary: "#2563EB", secondary: "#22D3EE", glow: "rgba(34,211,238,0.35)" },
-  listening: { primary: "#06B6D4", secondary: "#67E8F9", glow: "rgba(34,211,238,0.65)" },
-  thinking: { primary: "#3B82F6", secondary: "#A78BFA", glow: "rgba(99,102,241,0.55)" },
-  working: { primary: "#2563EB", secondary: "#38BDF8", glow: "rgba(59,130,246,0.6)" },
-  waiting: { primary: "#F59E0B", secondary: "#FCD34D", glow: "rgba(245,158,11,0.55)" },
-  paused: { primary: "#64748B", secondary: "#94A3B8", glow: "rgba(100,116,139,0.35)" },
-  error: { primary: "#EF4444", secondary: "#FCA5A5", glow: "rgba(239,68,68,0.6)" },
-  done: { primary: "#10B981", secondary: "#6EE7B7", glow: "rgba(16,185,129,0.55)" },
+const STATE_DOT: Record<BuddyState, string> = {
+  idle: "#F4F4F5",
+  listening: "#38BDF8",
+  thinking: "#A1A1AA",
+  working: "#38BDF8",
+  waiting: "#F59E0B",
+  paused: "#71717A",
+  error: "#EF4444",
+  done: "#10B981",
 };
 
-export const OrbitalLogo: React.FC<Props> = ({ state = "idle", size = 32, micLevel = 0 }) => {
-  const pal = STATE_PALETTE[state] ?? STATE_PALETTE.idle;
-  const gradId = React.useId();
-  const ringScale = state === "listening" ? 1 + Math.min(0.16, micLevel * 0.16) : 1;
+/** Minimalist Skydive-inspired living orb mark with crisp state geometry. */
+export const OrbitalLogo: React.FC<Props> = ({ state = "idle", size = 28, micLevel = 0 }) => {
+  const accent = STATE_DOT[state] ?? STATE_DOT.idle;
+  const uid = React.useId();
+  const isListening = state === "listening";
+  const isBusy = state === "thinking" || state === "working";
+  const breathe = isListening ? 1 + Math.min(0.14, micLevel * 0.14) : 1;
 
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 64 64"
+      viewBox="0 0 48 48"
       fill="none"
       style={{
-        filter: `drop-shadow(0 0 8px ${pal.glow})`,
-        transform: `scale(${ringScale})`,
-        transition: "transform 80ms ease-out",
+        transform: `scale(${breathe})`,
+        transition: "transform 75ms ease-out",
         flexShrink: 0,
       }}
       aria-label={`FreeUp status: ${state}`}
     >
       <defs>
-        <linearGradient id={gradId} x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor={pal.primary} />
-          <stop offset="100%" stopColor={pal.secondary} />
-        </linearGradient>
+        <radialGradient id={uid} cx="38%" cy="32%" r="68%">
+          <stop offset="0%" stopColor="#2A2A30" />
+          <stop offset="100%" stopColor="#121215" />
+        </radialGradient>
       </defs>
 
-      {/* Dark obsidian orbital backing */}
-      <circle cx="32" cy="32" r="28" fill="#0B1222" stroke={`url(#${gradId})`} strokeWidth="2.5" />
+      {/* Outer voice halo when listening */}
+      {isListening && (
+        <circle
+          cx="24"
+          cy="24"
+          r="21.5"
+          stroke="#38BDF8"
+          strokeOpacity={0.25 + micLevel * 0.55}
+          strokeWidth="1.5"
+        />
+      )}
 
-      {/* Rotating / dashed outer orbital arc */}
+      {/* Sculptural matte obsidian badge */}
       <circle
-        cx="32"
-        cy="32"
-        r="22"
-        stroke={pal.secondary}
-        strokeOpacity="0.65"
-        strokeWidth="2"
-        strokeDasharray={state === "thinking" || state === "working" ? "18 10 8 10" : "26 14"}
-        strokeLinecap="round"
-        className={state === "thinking" || state === "working" || state === "listening" ? "animate-spin-slow" : undefined}
-        style={{ transformOrigin: "32px 32px" }}
+        cx="24"
+        cy="24"
+        r="19"
+        fill={`url(#${uid})`}
+        stroke="rgba(255,255,255,0.14)"
+        strokeWidth="1.25"
       />
 
-      {/* Precision Orbital Prism Pointer / Glyph */}
+      {/* Precision orbiting progress arc only while thinking / acting */}
+      {isBusy && (
+        <circle
+          cx="24"
+          cy="24"
+          r="15.2"
+          stroke={accent}
+          strokeOpacity="0.85"
+          strokeWidth="1.75"
+          strokeDasharray="22 74"
+          strokeLinecap="round"
+          className="animate-orbital"
+          style={{ transformOrigin: "24px 24px" }}
+        />
+      )}
+
+      {/* Center mark */}
       {state === "paused" ? (
-        <g fill={pal.secondary}>
-          <rect x="24" y="21" width="5.5" height="22" rx="2.5" />
-          <rect x="34.5" y="21" width="5.5" height="22" rx="2.5" />
+        <g fill={accent}>
+          <rect x="18.5" y="16.5" width="3.5" height="15" rx="1.75" />
+          <rect x="26" y="16.5" width="3.5" height="15" rx="1.75" />
         </g>
       ) : state === "error" ? (
-        <g stroke={pal.secondary} strokeWidth="3.5" strokeLinecap="round">
-          <line x1="23" y1="23" x2="41" y2="41" />
-          <line x1="41" y1="23" x2="23" y2="41" />
+        <g stroke={accent} strokeWidth="2.4" strokeLinecap="round">
+          <line x1="18" y1="18" x2="30" y2="30" />
+          <line x1="30" y1="18" x2="18" y2="30" />
         </g>
       ) : state === "done" ? (
         <path
-          d="M21 32.5L28.5 40L44 23.5"
-          stroke={pal.secondary}
-          strokeWidth="4"
+          d="M16.5 24.5L21.5 29.5L31.5 18.5"
+          stroke={accent}
+          strokeWidth="2.6"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
+      ) : isListening ? (
+        /* Clean symmetric acoustic bars inside the orb */
+        <g fill="#38BDF8">
+          <rect x="16" y={21 - micLevel * 4} width="2.6" height={6 + micLevel * 8} rx="1.3" />
+          <rect x="22.7" y={17.5 - micLevel * 6} width="2.6" height={13 + micLevel * 12} rx="1.3" />
+          <rect x="29.4" y={21 - micLevel * 4} width="2.6" height={6 + micLevel * 8} rx="1.3" />
+        </g>
       ) : (
+        /* Minimalist geometric aperture ring + direction dot */
         <g>
-          {/* Upward cobalt-cyan delta vector prism */}
           <path
-            d="M32 16L43 42L32 36.2L21 42L32 16Z"
-            fill={`url(#${gradId})`}
-            stroke="#E0F2FE"
-            strokeOpacity="0.55"
-            strokeWidth="1.2"
-            strokeLinejoin="round"
+            d="M24 13.5C18.201 13.5 13.5 18.201 13.5 24C13.5 29.799 18.201 34.5 24 34.5C27.584 34.5 30.749 32.704 32.641 29.964"
+            stroke="#F4F4F5"
+            strokeWidth="2.2"
+            strokeLinecap="round"
           />
-          <circle cx="32" cy="46.5" r="2.6" fill={pal.secondary} />
+          <circle cx="24" cy="24" r="3.4" fill={state === "idle" ? "#F4F4F5" : accent} />
+          <circle cx="32.5" cy="18.5" r="2.1" fill={state === "idle" ? "#38BDF8" : accent} />
         </g>
       )}
     </svg>

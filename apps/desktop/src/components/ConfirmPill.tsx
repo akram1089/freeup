@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { ShieldAlert, Check, X } from "lucide-react";
+import { Check, ShieldAlert, X } from "lucide-react";
 import type { ConfirmRequestEvent } from "../types";
 
 export const ConfirmPill: React.FC = () => {
@@ -38,7 +38,6 @@ export const ConfirmPill: React.FC = () => {
     const unlistenSync = listen("freeup://state-sync", (ev) => {
       const payload = ev.payload as { buddyState?: string };
       if (payload?.buddyState && payload.buddyState !== "waiting") {
-        // Task stopped or moved on cleanly
         setReq(null);
       }
     });
@@ -101,9 +100,8 @@ export const ConfirmPill: React.FC = () => {
         style={{
           width: "100%",
           height: "100%",
-          borderRadius: 16,
-          padding: "10px 14px",
-          borderColor: "rgba(245, 158, 11, 0.55)",
+          borderRadius: 14,
+          padding: "11px 14px",
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
@@ -113,32 +111,33 @@ export const ConfirmPill: React.FC = () => {
         <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
           <div
             style={{
-              width: 30,
-              height: 30,
-              borderRadius: 10,
-              background: "rgba(245, 158, 11, 0.16)",
-              border: "1px solid rgba(245, 158, 11, 0.45)",
+              width: 28,
+              height: 28,
+              borderRadius: 8,
+              background: "rgba(245, 158, 11, 0.14)",
+              border: "1px solid rgba(245, 158, 11, 0.28)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               flexShrink: 0,
-              color: "#FCD34D",
+              color: "#FBBF24",
+              marginTop: 1,
             }}
           >
-            <ShieldAlert size={16} />
+            <ShieldAlert size={14} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-              <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.04em", color: "#FCD34D", textTransform: "uppercase" }}>
-                FreeUp · Confirm Action
+              <span style={{ fontSize: 11, fontWeight: 600, color: "var(--text-secondary)" }}>
+                Confirm Action
               </span>
-              <span className="font-mono" style={{ fontSize: 11, color: "var(--text-secondary)" }}>
-                Auto-deny in {secLeft}s
+              <span className="font-mono tabular-nums" style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                Denies in {secLeft}s
               </span>
             </div>
             <div
               style={{
-                fontSize: 13,
+                fontSize: 12.5,
                 fontWeight: 600,
                 color: "var(--text-primary)",
                 whiteSpace: "nowrap",
@@ -154,13 +153,12 @@ export const ConfirmPill: React.FC = () => {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          {/* Progress bar */}
           <div
             style={{
               flex: 1,
-              height: 5,
+              height: 3,
               borderRadius: 999,
-              background: "rgba(148, 163, 184, 0.16)",
+              background: "var(--bg-recessed)",
               overflow: "hidden",
             }}
           >
@@ -168,27 +166,27 @@ export const ConfirmPill: React.FC = () => {
               style={{
                 width: `${pct}%`,
                 height: "100%",
-                background: "linear-gradient(90deg, #F59E0B, #22D3EE)",
+                background: "var(--amber)",
                 transition: "width 60ms linear",
               }}
             />
           </div>
 
           <button
-            className="btn btn-danger"
-            style={{ padding: "5px 10px", fontSize: 12 }}
+            className="btn btn-ghost"
+            style={{ padding: "4px 10px", fontSize: 11.5 }}
             onClick={() => void sendReply(false)}
           >
-            <X size={13} />
-            Cancel
+            <X size={12} />
+            Deny
           </button>
           <button
-            className="btn btn-emerald"
-            style={{ padding: "5px 12px", fontSize: 12, fontWeight: 600 }}
+            className="btn btn-primary"
+            style={{ padding: "4px 12px", fontSize: 11.5 }}
             onClick={() => void sendReply(true)}
           >
-            <Check size={13} />
-            Allow Now
+            <Check size={12} />
+            Allow
           </button>
         </div>
       </div>

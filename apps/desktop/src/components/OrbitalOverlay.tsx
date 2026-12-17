@@ -35,8 +35,8 @@ interface Ripple {
 const COLOR_MAP: Record<string, string> = {
   cobalt: "#3B82F6",
   blue: "#3B82F6",
-  cyan: "#22D3EE",
-  accent: "#22D3EE",
+  cyan: "#38BDF8",
+  accent: "#38BDF8",
   amber: "#F59E0B",
   orange: "#F59E0B",
   yellow: "#FACC15",
@@ -45,10 +45,10 @@ const COLOR_MAP: Record<string, string> = {
   red: "#EF4444",
   crimson: "#EF4444",
   purple: "#A78BFA",
-  white: "#F8FAFC",
+  white: "#F4F4F5",
 };
 
-function resolveColor(c?: unknown, fallback = "#22D3EE"): string {
+function resolveColor(c?: unknown, fallback = "#38BDF8"): string {
   if (typeof c !== "string" || !c.trim()) return fallback;
   const key = c.trim().toLowerCase();
   return COLOR_MAP[key] ?? c;
@@ -58,11 +58,7 @@ function num(v: unknown, def = 0): number {
   return typeof v === "number" && Number.isFinite(v) ? v : def;
 }
 
-function wrapText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-): string[] {
+function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const words = text.split(/\s+/);
   const lines: string[] = [];
   let current = "";
@@ -149,11 +145,7 @@ export const OrbitalOverlay: React.FC = () => {
       if (typeof p.followCursor === "boolean") s.followCursor = p.followCursor;
       if (p.state) {
         s.buddyState = p.state;
-        if (p.state === "done") {
-          s.doneResetAt = performance.now() + 2600;
-        } else {
-          s.doneResetAt = 0;
-        }
+        s.doneResetAt = p.state === "done" ? performance.now() + 2400 : 0;
       }
       if (p.label) s.label = p.label;
       if (p.error) s.label = p.error;
@@ -190,7 +182,7 @@ export const OrbitalOverlay: React.FC = () => {
           x: cx,
           y: cy,
           t0: performance.now(),
-          color: p.state === "error" ? "#EF4444" : "#22D3EE",
+          color: p.state === "error" ? "#EF4444" : "#38BDF8",
         });
       }
       if (p.state) s.buddyState = p.state;
@@ -232,7 +224,7 @@ export const OrbitalOverlay: React.FC = () => {
           {
             id: `ans-${Date.now()}`,
             text: txt,
-            title: typeof args.title === "string" ? args.title : "FreeUp Answer",
+            title: typeof args.title === "string" ? args.title : "FreeUp",
             x: typeof args.x === "number" ? toCssX(args.x) : undefined,
             y: typeof args.y === "number" ? toCssY(args.y) : undefined,
             expiresAt: Date.now() + Math.max(4000, ttl),
@@ -244,7 +236,6 @@ export const OrbitalOverlay: React.FC = () => {
       const dpr = getDpr();
       const sx = window.screenX;
       const sy = window.screenY;
-      // Normalize coordinates inside args once into CSS viewport coords
       const normArgs: Record<string, unknown> = { ...args };
       for (const k of ["x", "x1", "x2"]) {
         if (typeof normArgs[k] === "number") {
@@ -271,7 +262,7 @@ export const OrbitalOverlay: React.FC = () => {
 
       const ttlMs = Math.max(2000, num(p.ttlMs ?? args.ttl_ms, 14000));
       const id = typeof args.id === "string" ? args.id : `draw-${Math.random().toString(36).slice(2, 8)}`;
-      const color = resolveColor(p.color ?? args.color, verb === "step" ? "#3B82F6" : "#22D3EE");
+      const color = resolveColor(p.color ?? args.color, "#38BDF8");
       s.drawings = [
         ...s.drawings.filter((d) => d.id !== id).slice(-28),
         {
@@ -285,7 +276,6 @@ export const OrbitalOverlay: React.FC = () => {
       ];
     });
 
-    // Periodic cleanup of timed bubbles & answer cards
     const expTimer = window.setInterval(() => {
       const now = Date.now();
       setBubble((b) => (b && b.expiresAt > now ? b : null));
@@ -303,7 +293,6 @@ export const OrbitalOverlay: React.FC = () => {
     };
   }, []);
 
-  // 60 FPS Canvas render loop
   useEffect(() => {
     let raf = 0;
     const render = (now: number) => {
@@ -328,8 +317,7 @@ export const OrbitalOverlay: React.FC = () => {
             s.doneResetAt = 0;
           }
 
-          // Smooth spring cursor tracking
-          const speed = s.lockedToTarget ? 0.24 : 0.19;
+          const speed = s.lockedToTarget ? 0.25 : 0.2;
           s.curX += (s.targetX - s.curX) * speed;
           s.curY += (s.targetY - s.curY) * speed;
 
@@ -337,53 +325,47 @@ export const OrbitalOverlay: React.FC = () => {
           if (moved > 3 || s.lockedToTarget) {
             s.trail.push({ x: s.curX, y: s.curY, t: now });
           }
-          s.trail = s.trail.filter((pt) => now - pt.t < 420);
-          s.ripples = s.ripples.filter((rp) => now - rp.t0 < 950);
+          s.trail = s.trail.filter((pt) => now - pt.t < 320);
+          s.ripples = s.ripples.filter((rp) => now - rp.t0 < 780);
           s.drawings = s.drawings.filter((d) => d.expiresAt > now);
 
-          // 1. Render Guide visual annotations
           for (const d of s.drawings) {
             const age = now - d.createdAt;
             const left = d.expiresAt - now;
-            const enterAlpha = Math.min(1, age / 180);
-            const exitAlpha = Math.min(1, left / 700);
-            const alpha = Math.max(0, Math.min(enterAlpha, exitAlpha));
+            const alpha = Math.max(0, Math.min(Math.min(1, age / 160), Math.min(1, left / 600)));
             ctx.save();
             ctx.globalAlpha = alpha;
-            renderDrawing(ctx, d, now);
+            renderDrawing(ctx, d, now, vw);
             ctx.restore();
           }
 
-          // 2. Render Target sonar ripples
           for (const rp of s.ripples) {
-            const p = (now - rp.t0) / 950;
-            const radius = 8 + p * 48;
+            const p = (now - rp.t0) / 780;
+            const radius = 6 + p * 34;
             ctx.save();
-            ctx.globalAlpha = (1 - p) * 0.85;
+            ctx.globalAlpha = (1 - p) * 0.65;
             ctx.strokeStyle = rp.color;
-            ctx.lineWidth = 2.4 * (1 - p * 0.5);
+            ctx.lineWidth = 1.6 * (1 - p * 0.4);
             ctx.beginPath();
             ctx.arc(rp.x, rp.y, radius, 0, Math.PI * 2);
             ctx.stroke();
             ctx.restore();
           }
 
-          // 3. Render Orbital Cursor + comet trail if visible
           if (s.visible) {
-            const offset = s.lockedToTarget ? 0 : 24;
-            const ox = Math.min(vw - 26, Math.max(26, s.curX + offset));
-            const oy = Math.min(vh - 26, Math.max(26, s.curY + offset));
+            const offset = s.lockedToTarget ? 0 : 22;
+            const ox = Math.min(vw - 24, Math.max(24, s.curX + offset));
+            const oy = Math.min(vh - 24, Math.max(24, s.curY + offset));
 
-            // Comet tail when moving between targets
             if (s.trail.length > 2) {
               for (let i = 1; i < s.trail.length; i++) {
                 const prev = s.trail[i - 1];
                 const cur = s.trail[i];
                 const frac = i / s.trail.length;
                 ctx.save();
-                ctx.globalAlpha = frac * 0.35;
-                ctx.strokeStyle = "#22D3EE";
-                ctx.lineWidth = frac * 4.5;
+                ctx.globalAlpha = frac * 0.2;
+                ctx.strokeStyle = "#F4F4F5";
+                ctx.lineWidth = frac * 2.5;
                 ctx.lineCap = "round";
                 ctx.beginPath();
                 ctx.moveTo(prev.x + offset, prev.y + offset);
@@ -393,7 +375,7 @@ export const OrbitalOverlay: React.FC = () => {
               }
             }
 
-            renderOrbitalCursor(ctx, ox, oy, s.buddyState, s.micLevel, s.label, s.lockedToTarget, now);
+            renderSkydiveCursor(ctx, ox, oy, s.buddyState, s.micLevel, s.label, s.lockedToTarget, now, vw, vh);
           }
         }
       }
@@ -418,37 +400,33 @@ export const OrbitalOverlay: React.FC = () => {
         style={{ width: "100%", height: "100%", display: "block", pointerEvents: "none" }}
       />
 
-      {/* Spoken / Status Speech Bubble */}
+      {/* Spoken / Status Pill */}
       {bubble && (
         <div
           className="glass-shell"
           style={{
             position: "fixed",
             left: "50%",
-            bottom: 86,
+            bottom: 72,
             transform: "translateX(-50%)",
-            maxWidth: 460,
-            padding: "10px 16px",
-            borderRadius: 14,
-            borderColor: "rgba(34, 211, 238, 0.48)",
-            boxShadow: "0 16px 40px rgba(2, 6, 23, 0.7), 0 0 24px rgba(6, 182, 212, 0.25)",
+            maxWidth: 440,
+            padding: "9px 15px",
+            borderRadius: 999,
+            display: "flex",
+            alignItems: "center",
+            gap: 9,
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3 }}>
-            <span
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: "50%",
-                background: "#22D3EE",
-                boxShadow: "0 0 8px #22D3EE",
-              }}
-            />
-            <span style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: "0.06em", color: "#67E8F9", textTransform: "uppercase" }}>
-              FreeUp
-            </span>
-          </div>
-          <div style={{ fontSize: 13, color: "#F1F5F9", lineHeight: 1.45 }}>{bubble.text}</div>
+          <span
+            style={{
+              width: 7,
+              height: 7,
+              borderRadius: "50%",
+              background: "var(--accent-sky)",
+              flexShrink: 0,
+            }}
+          />
+          <div style={{ fontSize: 12.5, color: "#F4F4F5", lineHeight: 1.4 }}>{bubble.text}</div>
         </div>
       )}
 
@@ -462,16 +440,15 @@ export const OrbitalOverlay: React.FC = () => {
             right: card.x !== undefined ? undefined : 24,
             top: card.y !== undefined ? Math.max(20, Math.min(window.innerHeight - 240, card.y)) : 28 + idx * 140,
             left: card.x !== undefined ? Math.max(20, Math.min(window.innerWidth - 360, card.x)) : undefined,
-            width: 340,
-            padding: "12px 15px",
-            borderRadius: 14,
-            borderColor: "rgba(59, 130, 246, 0.55)",
+            width: 332,
+            padding: "11px 14px",
+            borderRadius: 12,
           }}
         >
-          <div style={{ fontSize: 11, fontWeight: 700, color: "#93C5FD", letterSpacing: "0.04em", marginBottom: 4 }}>
-            {card.title || "FreeUp Guide"}
+          <div style={{ fontSize: 11, fontWeight: 600, color: "#A1A1AA", marginBottom: 4 }}>
+            {card.title || "FreeUp"}
           </div>
-          <div style={{ fontSize: 12.5, color: "#E2E8F0", whiteSpace: "pre-wrap", lineHeight: 1.5 }}>
+          <div style={{ fontSize: 12.5, color: "#F4F4F5", whiteSpace: "pre-wrap", lineHeight: 1.5 }}>
             {card.text}
           </div>
         </div>
@@ -480,7 +457,7 @@ export const OrbitalOverlay: React.FC = () => {
   );
 };
 
-function renderOrbitalCursor(
+function renderSkydiveCursor(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
@@ -489,138 +466,116 @@ function renderOrbitalCursor(
   label: string,
   locked: boolean,
   now: number,
+  vw: number,
+  vh: number,
 ) {
-  const palette: Record<BuddyState, [string, string]> = {
-    idle: ["#2563EB", "#22D3EE"],
-    listening: ["#06B6D4", "#67E8F9"],
-    thinking: ["#3B82F6", "#A78BFA"],
-    working: ["#2563EB", "#38BDF8"],
-    waiting: ["#F59E0B", "#FCD34D"],
-    paused: ["#64748B", "#94A3B8"],
-    error: ["#EF4444", "#FCA5A5"],
-    done: ["#10B981", "#6EE7B7"],
+  const accentMap: Record<BuddyState, string> = {
+    idle: "#F4F4F5",
+    listening: "#38BDF8",
+    thinking: "#A1A1AA",
+    working: "#38BDF8",
+    waiting: "#F59E0B",
+    paused: "#71717A",
+    error: "#EF4444",
+    done: "#10B981",
   };
-  const [c1, c2] = palette[state] ?? palette.idle;
-  const r = state === "idle" ? 13 : 16;
+  const accent = accentMap[state] ?? accentMap.idle;
+  const r = state === "idle" ? 10.5 : 12.5;
 
   ctx.save();
 
-  // Audio-reactive outer soundwave rings during push-to-talk / Live
+  // Voice wave hairline halo while listening
   if (state === "listening") {
-    const pulse = r + 6 + micLevel * 22 + Math.sin(now * 0.012) * 2.5;
-    ctx.strokeStyle = c2;
-    ctx.globalAlpha = 0.25 + micLevel * 0.45;
-    ctx.lineWidth = 2;
+    const pulse = r + 5 + micLevel * 16 + Math.sin(now * 0.01) * 1.8;
+    ctx.strokeStyle = accent;
+    ctx.globalAlpha = 0.24 + micLevel * 0.4;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.arc(cx, cy, pulse, 0, Math.PI * 2);
-    ctx.stroke();
-
-    ctx.globalAlpha = 0.14 + micLevel * 0.28;
-    ctx.beginPath();
-    ctx.arc(cx, cy, pulse + 9, 0, Math.PI * 2);
     ctx.stroke();
     ctx.globalAlpha = 1;
   }
 
-  // Dark glass core orb
-  ctx.shadowColor = c2;
-  ctx.shadowBlur = state === "idle" ? 8 : 16;
-  ctx.fillStyle = "rgba(11, 18, 34, 0.9)";
+  // Dark matte Skydive sphere with crisp specular edge
+  ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 2;
+  ctx.fillStyle = "rgba(20, 20, 24, 0.92)";
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.fill();
-
-  const grad = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
-  grad.addColorStop(0, c1);
-  grad.addColorStop(1, c2);
-  ctx.strokeStyle = grad;
-  ctx.lineWidth = locked ? 2.6 : 2.1;
-  ctx.stroke();
   ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
 
-  // Rotating split telemetry arcs when thinking or working
+  ctx.strokeStyle = state === "idle" ? "rgba(255, 255, 255, 0.22)" : accent;
+  ctx.lineWidth = locked ? 2 : 1.35;
+  ctx.stroke();
+
+  // Precision orbiting arc when thinking or working
   if (state === "thinking" || state === "working") {
-    const a = (now * 0.0045) % (Math.PI * 2);
-    ctx.strokeStyle = c2;
-    ctx.lineWidth = 2;
+    const a = (now * 0.005) % (Math.PI * 2);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.6;
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.arc(cx, cy, r + 5, a, a + Math.PI * 0.65);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(cx, cy, r + 5, a + Math.PI, a + Math.PI * 1.65);
+    ctx.arc(cx, cy, r + 4, a, a + Math.PI * 0.55);
     ctx.stroke();
   }
 
-  // Crosshair ticks when locked onto action target
-  if (locked) {
-    ctx.strokeStyle = c2;
-    ctx.lineWidth = 1.6;
-    const t0 = 6;
-    const t1 = 11;
-    for (const [dx, dy] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-    ]) {
-      ctx.beginPath();
-      ctx.moveTo(cx + dx * (r + t0), cy + dy * (r + t0));
-      ctx.lineTo(cx + dx * (r + t1), cy + dy * (r + t1));
-      ctx.stroke();
-    }
-  }
-
-  // Center orbital prism glyph
-  ctx.fillStyle = c2;
+  // Crisp centered symbol inside orb
   if (state === "done") {
-    ctx.strokeStyle = c2;
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.beginPath();
-    ctx.moveTo(cx - 5, cy);
-    ctx.lineTo(cx - 1, cy + 4.5);
-    ctx.lineTo(cx + 6, cy - 4);
+    ctx.moveTo(cx - 4, cy);
+    ctx.lineTo(cx - 1, cy + 3.5);
+    ctx.lineTo(cx + 4.5, cy - 3.5);
     ctx.stroke();
   } else if (state === "paused") {
-    ctx.fillRect(cx - 4.5, cy - 5, 3, 10);
-    ctx.fillRect(cx + 1.5, cy - 5, 3, 10);
+    ctx.fillStyle = accent;
+    ctx.fillRect(cx - 3.5, cy - 4, 2.2, 8);
+    ctx.fillRect(cx + 1.3, cy - 4, 2.2, 8);
   } else {
+    ctx.fillStyle = state === "idle" ? "#F4F4F5" : accent;
     ctx.beginPath();
-    ctx.moveTo(cx, cy - r * 0.56);
-    ctx.lineTo(cx + r * 0.44, cy + r * 0.36);
-    ctx.lineTo(cx, cy + r * 0.14);
-    ctx.lineTo(cx - r * 0.44, cy + r * 0.36);
-    ctx.closePath();
+    ctx.arc(cx, cy, state === "idle" ? 3 : 3.6, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Status pill next to Orbital Cursor when active
+  // Edge-clamped frosted status pill beside orb when active (never clips at edges)
   if (state !== "idle" || locked) {
-    const text = label || state;
-    ctx.font = "600 11px Inter, Segoe UI, sans-serif";
+    const text = (label || state).trim();
+    ctx.font = "500 11px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif";
     const metrics = ctx.measureText(text);
-    const pw = Math.min(210, metrics.width + 18);
+    const pw = Math.min(200, Math.ceil(metrics.width) + 22);
     const ph = 22;
-    const px = cx + r + 10;
-    const py = cy - ph / 2;
-    ctx.fillStyle = "rgba(9, 14, 26, 0.88)";
-    ctx.strokeStyle = c2;
+    const rawRightX = cx + r + 8;
+    const px = rawRightX + pw <= vw - 12 ? rawRightX : Math.max(12, cx - r - 8 - pw);
+    const py = Math.max(12, Math.min(vh - ph - 12, cy - ph / 2));
+
+    ctx.fillStyle = "rgba(22, 22, 25, 0.92)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
     ctx.lineWidth = 1;
     drawRoundedRect(ctx, px, py, pw, ph, 999);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = "#F1F5F9";
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(px + 9, py + ph / 2, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#F4F4F5";
     ctx.textBaseline = "middle";
-    ctx.fillText(text, px + 9, cy + 0.5, pw - 16);
+    ctx.fillText(text, px + 16, py + ph / 2 + 0.5, pw - 22);
   }
 
   ctx.restore();
 }
 
-function renderDrawing(ctx: CanvasRenderingContext2D, d: DrawItem, now: number) {
+function renderDrawing(ctx: CanvasRenderingContext2D, d: DrawItem, now: number, vw: number) {
   const a = d.args;
   const age = now - d.createdAt;
   const verb = d.verb;
@@ -629,18 +584,15 @@ function renderDrawing(ctx: CanvasRenderingContext2D, d: DrawItem, now: number) 
   const w = num(a.w, 120);
   const h = num(a.h, 48);
   const r = num(a.r, 28);
-  const pulse = 0.75 + Math.sin(now * 0.006) * 0.25;
 
   ctx.strokeStyle = d.color;
   ctx.fillStyle = d.color;
-  ctx.shadowColor = d.color;
-  ctx.shadowBlur = 12;
 
   if (verb === "box" || verb === "rect" || verb === "highlight") {
-    ctx.lineWidth = verb === "highlight" ? 2.8 : 2.2;
+    ctx.lineWidth = verb === "highlight" ? 2.2 : 1.8;
     if (verb === "highlight") {
       ctx.save();
-      ctx.globalAlpha *= 0.14 * pulse;
+      ctx.globalAlpha *= 0.11;
       drawRoundedRect(ctx, x, y, w, h, 8);
       ctx.fill();
       ctx.restore();
@@ -648,25 +600,25 @@ function renderDrawing(ctx: CanvasRenderingContext2D, d: DrawItem, now: number) 
     drawRoundedRect(ctx, x, y, w, h, 8);
     ctx.stroke();
     if (typeof a.label === "string" && a.label.trim()) {
-      drawTag(ctx, x, y - 24, a.label, d.color);
+      drawTag(ctx, x, y - 24, a.label, d.color, vw);
     }
   } else if (verb === "circle") {
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.stroke();
     if (typeof a.label === "string" && a.label.trim()) {
-      drawTag(ctx, x - r, y - r - 24, a.label, d.color);
+      drawTag(ctx, x - r, y - r - 24, a.label, d.color, vw);
     }
   } else if (verb === "ellipse") {
     const rx = num(a.rx, w / 2 || 48);
     const ry = num(a.ry, h / 2 || 24);
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.ellipse(x, y, Math.max(6, rx), Math.max(6, ry), 0, 0, Math.PI * 2);
     ctx.stroke();
     if (typeof a.label === "string" && a.label.trim()) {
-      drawTag(ctx, x - rx, y - ry - 24, a.label, d.color);
+      drawTag(ctx, x - rx, y - ry - 24, a.label, d.color, vw);
     }
   } else if (verb === "line" || verb === "arrow") {
     const x1 = num(a.x1, x);
@@ -674,7 +626,7 @@ function renderDrawing(ctx: CanvasRenderingContext2D, d: DrawItem, now: number) 
     const x2 = num(a.x2, x + 80);
     const y2 = num(a.y2, y);
     const curve = num(a.curve, 0);
-    ctx.lineWidth = 2.8;
+    ctx.lineWidth = 2.2;
     ctx.lineCap = "round";
 
     const mx = (x1 + x2) / 2;
@@ -690,7 +642,7 @@ function renderDrawing(ctx: CanvasRenderingContext2D, d: DrawItem, now: number) 
 
     if (verb === "arrow") {
       const ang = Math.abs(curve) > 0.5 ? Math.atan2(y2 - my, x2 - mx) : Math.atan2(y2 - y1, x2 - x1);
-      const headLen = 12;
+      const headLen = 10;
       ctx.beginPath();
       ctx.moveTo(x2, y2);
       ctx.lineTo(x2 - headLen * Math.cos(ang - Math.PI / 7), y2 - headLen * Math.sin(ang - Math.PI / 7));
@@ -699,18 +651,18 @@ function renderDrawing(ctx: CanvasRenderingContext2D, d: DrawItem, now: number) 
       ctx.fill();
     }
     if (typeof a.label === "string" && a.label.trim()) {
-      drawTag(ctx, mx - 40, my - 26, a.label, d.color);
+      drawTag(ctx, mx - 40, my - 26, a.label, d.color, vw);
     }
   } else if (verb === "stroke" || verb === "pen" || verb === "marker") {
     const pts = Array.isArray(a.points) ? (a.points as number[][]) : [];
     if (pts.length >= 2) {
-      const prog = verb === "pen" ? Math.min(1, age / 450) : 1;
+      const prog = verb === "pen" ? Math.min(1, age / 420) : 1;
       const maxIdx = Math.max(2, Math.floor(pts.length * prog));
-      ctx.lineWidth = verb === "marker" ? 12 : 3.2;
+      ctx.lineWidth = verb === "marker" ? 11 : 2.6;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       if (verb === "marker") {
-        ctx.globalAlpha *= 0.35;
+        ctx.globalAlpha *= 0.3;
       }
       ctx.beginPath();
       ctx.moveTo(pts[0][0], pts[0][1]);
@@ -721,50 +673,48 @@ function renderDrawing(ctx: CanvasRenderingContext2D, d: DrawItem, now: number) 
     }
   } else if (verb === "step") {
     const n = String(a.n ?? a.step ?? "1");
-    ctx.lineWidth = 2;
-    ctx.fillStyle = "#2563EB";
+    ctx.fillStyle = "#18181B";
     ctx.beginPath();
-    ctx.arc(x, y, 14, 0, Math.PI * 2);
+    ctx.arc(x, y, 13, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "#22D3EE";
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = d.color;
     ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = "700 13px Inter, Segoe UI, sans-serif";
+    ctx.fillStyle = "#F4F4F5";
+    ctx.font = "600 12px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(n, x, y + 0.5);
     ctx.textAlign = "left";
     const lbl = typeof a.label === "string" ? a.label : typeof a.text === "string" ? a.text : "";
     if (lbl.trim()) {
-      drawTag(ctx, x + 20, y - 11, lbl, "#22D3EE");
+      drawTag(ctx, x + 19, y - 11, lbl, d.color, vw);
     }
   } else if (verb === "label" || verb === "pill" || verb === "text") {
     const txt = String(a.text ?? a.label ?? "");
     if (txt.trim()) {
-      drawTag(ctx, x, y, txt, d.color);
+      drawTag(ctx, x, y, txt, d.color, vw);
     }
   } else if (verb === "card") {
-    const title = String(a.title ?? "FreeUp Guide");
+    const title = String(a.title ?? "FreeUp");
     const body = String(a.body ?? a.text ?? "");
     const cardW = Math.max(220, num(a.w, 290));
-    ctx.font = "400 12.5px Inter, Segoe UI, sans-serif";
+    ctx.font = "400 12.5px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif";
     const lines = body ? wrapText(ctx, body, cardW - 24) : [];
-    const cardH = Math.max(64, 42 + lines.length * 18);
-    ctx.fillStyle = "rgba(9, 14, 26, 0.92)";
-    ctx.strokeStyle = d.color;
-    ctx.lineWidth = 1.4;
+    const cardH = Math.max(62, 42 + lines.length * 18);
+    ctx.fillStyle = "rgba(22, 22, 25, 0.94)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+    ctx.lineWidth = 1;
     drawRoundedRect(ctx, x, y, cardW, cardH, 12);
     ctx.fill();
     ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = "#67E8F9";
-    ctx.font = "700 12px Inter, Segoe UI, sans-serif";
-    ctx.fillText(title, x + 12, y + 20);
-    ctx.fillStyle = "#E2E8F0";
-    ctx.font = "400 12.5px Inter, Segoe UI, sans-serif";
+    ctx.fillStyle = "#A1A1AA";
+    ctx.font = "600 11px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif";
+    ctx.fillText(title, x + 12, y + 19);
+    ctx.fillStyle = "#F4F4F5";
+    ctx.font = "400 12.5px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif";
     lines.forEach((ln, idx) => {
-      ctx.fillText(ln, x + 12, y + 40 + idx * 18);
+      ctx.fillText(ln, x + 12, y + 39 + idx * 18);
     });
   }
 }
@@ -774,24 +724,28 @@ function drawTag(
   x: number,
   y: number,
   text: string,
-  borderColor: string,
+  accentColor: string,
+  vw: number,
 ) {
   ctx.save();
-  ctx.shadowBlur = 8;
-  ctx.shadowColor = "rgba(0,0,0,0.6)";
-  ctx.font = "600 11.5px Inter, Segoe UI, sans-serif";
+  ctx.font = "500 11.5px 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif";
   const m = ctx.measureText(text);
-  const w = Math.min(340, m.width + 18);
+  const w = Math.min(340, Math.ceil(m.width) + 22);
   const h = 23;
-  ctx.fillStyle = "rgba(9, 14, 26, 0.9)";
-  ctx.strokeStyle = borderColor;
-  ctx.lineWidth = 1.2;
-  drawRoundedRect(ctx, x, y, w, h, 8);
+  const clampedX = Math.max(12, Math.min(vw - w - 12, x));
+  const clampedY = Math.max(12, y);
+  ctx.fillStyle = "rgba(22, 22, 25, 0.92)";
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+  ctx.lineWidth = 1;
+  drawRoundedRect(ctx, clampedX, clampedY, w, h, 8);
   ctx.fill();
   ctx.stroke();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = "#F8FAFC";
+  ctx.fillStyle = accentColor;
+  ctx.beginPath();
+  ctx.arc(clampedX + 9, clampedY + h / 2, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#F4F4F5";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, x + 9, y + h / 2 + 0.5, w - 16);
+  ctx.fillText(text, clampedX + 16, clampedY + h / 2 + 0.5, w - 22);
   ctx.restore();
 }

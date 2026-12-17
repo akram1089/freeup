@@ -59,16 +59,16 @@ export const StudioWindow: React.FC = () => {
 
   if (!boot) {
     return (
-      <div className="studio-shell" style={{ alignItems: "center", justifyContent: "center" }}>
-        Loading FreeUp Studio...
+      <div className="studio-shell" style={{ alignItems: "center", justifyContent: "center", color: "var(--text-secondary)" }}>
+        Loading FreeUp Studio…
       </div>
     );
   }
 
   const navItems: Array<{ id: StudioTab; label: string; icon: React.ReactNode }> = [
-    { id: "history", label: "History & Clocks", icon: <History size={15} /> },
-    { id: "settings", label: "Settings", icon: <Settings size={15} /> },
-    { id: "onboarding", label: "Setup Wizard", icon: <Sparkles size={15} /> },
+    { id: "history", label: "History & Clocks", icon: <History size={14.5} /> },
+    { id: "settings", label: "Settings", icon: <Settings size={14.5} /> },
+    { id: "onboarding", label: "Setup Wizard", icon: <Sparkles size={14.5} /> },
   ];
 
   const statusColor =
@@ -76,85 +76,79 @@ export const StudioWindow: React.FC = () => {
       ? "#10B981"
       : boot.snapshot.status === "unreachable"
         ? "#EF4444"
-        : "#F59E0B";
+        : "#A1A1AA";
 
   return (
     <div className="studio-shell">
-      {/* Left Branded Sidebar */}
+      {/* Minimal OpenAI-style Left Sidebar */}
       <aside
         style={{
-          width: 215,
-          borderRight: "1px solid var(--border-subtle)",
-          background: "rgba(9, 14, 26, 0.55)",
-          padding: "16px 12px",
+          width: 216,
+          borderRight: "1px solid var(--border-hairline)",
+          background: "var(--bg-sidebar)",
+          padding: "16px 10px 12px",
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
+          flexShrink: 0,
         }}
       >
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 4px" }}>
-            <OrbitalLogo state={boot.snapshot.buddyState} size={34} />
-            <div>
-              <div className="font-display" style={{ fontSize: 16, fontWeight: 700 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "2px 6px" }}>
+            <OrbitalLogo state={boot.snapshot.buddyState} size={28} />
+            <div style={{ minWidth: 0 }}>
+              <div className="font-display" style={{ fontSize: 14, fontWeight: 600, letterSpacing: "-0.015em" }}>
                 FreeUp Studio
               </div>
-              <div style={{ fontSize: 11, color: "#67E8F9" }}>by Tufail Akram</div>
+              <div style={{ fontSize: 11, color: "var(--text-muted)" }}>by Tufail Akram</div>
             </div>
           </div>
 
-          <nav style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            {navItems.map((n) => {
-              const active = tab === n.id;
-              return (
-                <button
-                  key={n.id}
-                  className="btn"
-                  onClick={() => setTab(n.id)}
-                  style={{
-                    justifyContent: "flex-start",
-                    padding: "9px 11px",
-                    borderColor: active ? "var(--border-cyan)" : "transparent",
-                    background: active ? "var(--gradient-brand)" : "transparent",
-                    color: active ? "#FFFFFF" : "var(--text-secondary)",
-                    fontWeight: active ? 600 : 500,
-                  }}
-                >
+          <nav style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            {navItems.map((n) => (
+              <button
+                key={n.id}
+                className={`nav-item ${tab === n.id ? "active" : ""}`}
+                onClick={() => setTab(n.id)}
+              >
+                <span style={{ color: tab === n.id ? "var(--text-primary)" : "var(--text-muted)", display: "flex" }}>
                   {n.icon}
-                  {n.label}
-                </button>
-              );
-            })}
+                </span>
+                {n.label}
+              </button>
+            ))}
           </nav>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <div className="glass-card" style={{ padding: "9px 10px", fontSize: 11.5 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
-              <span style={{ width: 7, height: 7, borderRadius: "50%", background: statusColor }} />
-              <strong style={{ textTransform: "capitalize" }}>{boot.snapshot.status}</strong>
+          <div className="surface-card" style={{ padding: "10px 11px", fontSize: 11.5 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginBottom: 4 }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 600, textTransform: "capitalize" }}>
+                <span style={{ width: 6, height: 6, borderRadius: "50%", background: statusColor }} />
+                {boot.snapshot.status}
+              </span>
+              <button
+                className="btn-icon"
+                style={{ width: 22, height: 22 }}
+                title="Reconnect local brain"
+                onClick={() => void invoke("connect_session").catch((e) => console.error(e))}
+              >
+                <RefreshCw size={11.5} />
+              </button>
             </div>
-            <div style={{ color: "var(--text-secondary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            <div style={{ color: "var(--text-muted)", fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {boot.settings.provider} · {boot.settings.model}
             </div>
-            <button
-              className="btn"
-              style={{ width: "100%", marginTop: 7, padding: "4px 8px", fontSize: 11 }}
-              onClick={() => void invoke("connect_session").catch((e) => console.error(e))}
-            >
-              <RefreshCw size={11} />
-              Reconnect Brain
-            </button>
           </div>
 
-          <button className="btn" onClick={() => void invoke("show_main")}>
+          <button className="btn" style={{ width: "100%", justifyContent: "center" }} onClick={() => void invoke("show_main")}>
             <PanelLeft size={13} />
             Open Command Hub
           </button>
         </div>
       </aside>
 
-      {/* Main Content Area */}
+      {/* Main Content Viewport */}
       <main style={{ flex: 1, minWidth: 0, height: "100%" }}>
         {tab === "onboarding" && (
           <OnboardingWizard

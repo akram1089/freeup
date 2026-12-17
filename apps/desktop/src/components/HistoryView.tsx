@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import {
   BookmarkPlus,
+  Check,
   CheckCircle2,
   Clipboard,
   Clock,
@@ -19,12 +20,12 @@ interface Props {
 }
 
 const CLOCK_SERIES: Array<{ key: keyof StepRecord; label: string; color: string }> = [
-  { key: "see", label: "See (Capture)", color: "#06B6D4" },
-  { key: "send", label: "Send (Net)", color: "#3B82F6" },
-  { key: "think", label: "Think (LLM)", color: "#8B5CF6" },
-  { key: "act", label: "Act (Rust)", color: "#F59E0B" },
-  { key: "app", label: "App Settle", color: "#EC4899" },
-  { key: "check", label: "Check (Verify)", color: "#10B981" },
+  { key: "see", label: "See", color: "#38BDF8" },
+  { key: "send", label: "Send", color: "#60A5FA" },
+  { key: "think", label: "Think", color: "#A78BFA" },
+  { key: "act", label: "Act", color: "#F59E0B" },
+  { key: "app", label: "App Settle", color: "#F472B6" },
+  { key: "check", label: "Verify", color: "#10B981" },
 ];
 
 export const HistoryView: React.FC<Props> = ({ boot, onUpdateBoot }) => {
@@ -82,24 +83,25 @@ export const HistoryView: React.FC<Props> = ({ boot, onUpdateBoot }) => {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", padding: "18px 22px", gap: 14 }}>
-      {/* Top Toolbar */}
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", padding: "20px 24px", gap: 14 }}>
+      {/* Clean Header Bar */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
         <div>
-          <h2 className="font-display" style={{ margin: 0, fontSize: 18 }}>
-            Run History & 6-Clock Telemetry
+          <h2 className="font-display" style={{ margin: 0, fontSize: 17.5, fontWeight: 600 }}>
+            Run History &amp; 6-Clock Telemetry
           </h2>
-          <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-            Inspect step-by-step latency across Capture, Network, LLM Inference, Rust Execution, App Settle & Verification.
+          <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 2 }}>
+            Per-step latency across Capture, Network, Inference, Execution, App Settle, and Verification.
           </div>
         </div>
+
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <div style={{ position: "relative", width: 210 }}>
             <Search size={13} style={{ position: "absolute", left: 9, top: 9, color: "var(--text-muted)" }} />
             <input
               className="input-field"
               style={{ paddingLeft: 28 }}
-              placeholder="Search runs or steps..."
+              placeholder="Search runs..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -113,35 +115,38 @@ export const HistoryView: React.FC<Props> = ({ boot, onUpdateBoot }) => {
                 )
               }
             >
-              <Trash2 size={13} />
-              Clear All
+              <Trash2 size={12.5} />
+              Clear
             </button>
           )}
         </div>
       </div>
 
-      {/* 6-Clock Legend */}
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, fontSize: 11, color: "var(--text-secondary)" }}>
+      {/* Subtle 6-Clock Legend */}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 14, fontSize: 11, color: "var(--text-muted)" }}>
         {CLOCK_SERIES.map((c) => (
           <span key={String(c.key)} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-            <span style={{ width: 9, height: 9, borderRadius: 2, background: c.color }} />
+            <span style={{ width: 7, height: 7, borderRadius: 99, background: c.color }} />
             {c.label}
           </span>
         ))}
       </div>
 
-      {msg && <div style={{ fontSize: 12, color: "#67E8F9" }}>{msg}</div>}
+      {msg && <div style={{ fontSize: 12, color: "var(--accent-sky)" }}>{msg}</div>}
 
       {/* Master-Detail Split */}
-      <div style={{ flex: 1, display: "grid", gridTemplateColumns: "290px 1fr", gap: 14, minHeight: 0 }}>
+      <div style={{ flex: 1, display: "grid", gridTemplateColumns: "280px 1fr", gap: 14, minHeight: 0 }}>
         {/* Left Run List */}
-        <div className="scroll-y" style={{ display: "flex", flexDirection: "column", gap: 7, paddingRight: 4 }}>
+        <div
+          className="surface-card scroll-y"
+          style={{ display: "flex", flexDirection: "column", overflow: "hidden" }}
+        >
           {filtered.length === 0 ? (
-            <div className="glass-card" style={{ padding: 18, textAlign: "center", color: "var(--text-secondary)" }}>
-              No recorded runs yet. Ask FreeUp to perform a task from the Command Hub.
+            <div style={{ padding: 20, textAlign: "center", color: "var(--text-muted)", fontSize: 12, margin: "auto" }}>
+              No recorded runs yet. Start a task from Command Hub.
             </div>
           ) : (
-            filtered.map((t) => {
+            filtered.map((t, idx) => {
               const isSelected = selected?.id === t.id;
               const dur =
                 t.endedMs && t.endedMs > t.startedMs
@@ -151,23 +156,36 @@ export const HistoryView: React.FC<Props> = ({ boot, onUpdateBoot }) => {
                 <button
                   key={t.id}
                   onClick={() => setSelectedId(t.id)}
-                  className="glass-card"
                   style={{
+                    width: "100%",
                     textAlign: "left",
                     padding: "10px 12px",
                     cursor: "pointer",
-                    borderColor: isSelected ? "var(--border-cyan)" : undefined,
-                    background: isSelected ? "rgba(37, 99, 235, 0.16)" : undefined,
+                    border: "none",
+                    borderTop: idx > 0 ? "1px solid var(--border-hairline)" : "none",
+                    background: isSelected ? "var(--bg-active)" : "transparent",
+                    fontFamily: "inherit",
+                    transition: "background-color 110ms ease",
                   }}
                 >
-                  <div style={{ fontWeight: 600, fontSize: 12.5, color: "var(--text-primary)", marginBottom: 4 }}>
+                  <div
+                    style={{
+                      fontWeight: isSelected ? 600 : 500,
+                      fontSize: 12.5,
+                      color: "var(--text-primary)",
+                      marginBottom: 3,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
                     {t.title}
                   </div>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, color: "var(--text-secondary)" }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, color: "var(--text-muted)" }}>
                     <span>
                       {t.mode} · {t.steps.length} step{t.steps.length === 1 ? "" : "s"}
                     </span>
-                    <span className="font-mono">{dur}</span>
+                    <span className="font-mono tabular-nums">{dur}</span>
                   </div>
                 </button>
               );
@@ -176,29 +194,28 @@ export const HistoryView: React.FC<Props> = ({ boot, onUpdateBoot }) => {
         </div>
 
         {/* Right Detail Panel */}
-        <div className="glass-card scroll-y" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 14 }}>
+        <div className="surface-card scroll-y" style={{ padding: 18, display: "flex", flexDirection: "column", gap: 14 }}>
           {!selected ? (
-            <div style={{ color: "var(--text-secondary)", margin: "auto" }}>
-              Select a run on the left to inspect its steps and 6-Clock latency telemetry.
+            <div style={{ color: "var(--text-muted)", margin: "auto", fontSize: 12.5 }}>
+              Select a run on the left to inspect its steps and 6-Clock timings.
             </div>
           ) : (
             <>
-              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 }}>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: 15.5 }}>{selected.title}</h3>
+              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+                <div style={{ minWidth: 0 }}>
+                  <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 600 }}>{selected.title}</h3>
                   <div style={{ fontSize: 11.5, color: "var(--text-secondary)", marginTop: 3 }}>
-                    {new Date(selected.startedMs).toLocaleString()} · Mode: <strong>{selected.mode}</strong> · State:{" "}
-                    <strong>{selected.state}</strong>
+                    {new Date(selected.startedMs).toLocaleString()} · {selected.mode} · {selected.state}
                   </div>
                 </div>
-                <div style={{ display: "flex", gap: 6 }}>
+                <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
                   <button className="btn" style={{ padding: "5px 9px", fontSize: 11.5 }} onClick={() => void handleCopyTrace()}>
-                    <Clipboard size={12} />
-                    {copiedId === selected.id ? "Copied JSON" : "Copy Trace"}
+                    {copiedId === selected.id ? <Check size={12} /> : <Clipboard size={12} />}
+                    {copiedId === selected.id ? "Copied" : "Copy Trace"}
                   </button>
                   <button
                     className="btn btn-primary"
-                    style={{ padding: "5px 10px", fontSize: 11.5 }}
+                    style={{ padding: "5px 11px", fontSize: 11.5 }}
                     onClick={() =>
                       void invoke("ask_task", {
                         text: selected.title,
@@ -218,8 +235,8 @@ export const HistoryView: React.FC<Props> = ({ boot, onUpdateBoot }) => {
                   style={{
                     padding: "9px 11px",
                     borderRadius: 10,
-                    background: "rgba(16, 185, 129, 0.1)",
-                    border: "1px solid rgba(16, 185, 129, 0.35)",
+                    background: "rgba(16, 185, 129, 0.08)",
+                    border: "1px solid rgba(16, 185, 129, 0.28)",
                     display: "flex",
                     alignItems: "center",
                     gap: 8,
@@ -242,14 +259,14 @@ export const HistoryView: React.FC<Props> = ({ boot, onUpdateBoot }) => {
               {selected.notes.length > 0 && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                   {selected.notes.map((n, i) => (
-                    <span key={i} className="badge badge-cobalt">
+                    <span key={i} className="badge badge-neutral">
                       {n}
                     </span>
                   ))}
                 </div>
               )}
 
-              <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 {selected.steps.length === 0 ? (
                   <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
                     Direct response without UI action steps.
@@ -261,10 +278,10 @@ export const HistoryView: React.FC<Props> = ({ boot, onUpdateBoot }) => {
                       <div
                         key={st.id}
                         style={{
-                          padding: 10,
+                          padding: "10px 12px",
                           borderRadius: 10,
-                          background: "var(--bg-input)",
-                          border: "1px solid var(--border-subtle)",
+                          background: "var(--bg-recessed)",
+                          border: "1px solid var(--border-hairline)",
                           display: "flex",
                           flexDirection: "column",
                           gap: 6,
@@ -273,20 +290,20 @@ export const HistoryView: React.FC<Props> = ({ boot, onUpdateBoot }) => {
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                           <div style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
                             {st.ok ? (
-                              <CheckCircle2 size={14} style={{ color: "#10B981", flexShrink: 0 }} />
+                              <CheckCircle2 size={13.5} style={{ color: "var(--emerald)", flexShrink: 0 }} />
                             ) : (
-                              <XCircle size={14} style={{ color: "#EF4444", flexShrink: 0 }} />
+                              <XCircle size={13.5} style={{ color: "var(--crimson)", flexShrink: 0 }} />
                             )}
-                            <span style={{ fontWeight: 600, fontSize: 12 }}>
+                            <span style={{ fontWeight: 500, fontSize: 12.5 }}>
                               {idx + 1}. {st.text}
                             </span>
                           </div>
-                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
                             {st.via && <span className="kbd-pill">{st.via}</span>}
                             {tot > 0 && (
-                              <span className="font-mono" style={{ fontSize: 11, color: "#67E8F9" }}>
+                              <span className="font-mono tabular-nums" style={{ fontSize: 11, color: "var(--text-secondary)" }}>
                                 <Clock size={10} style={{ verticalAlign: "-1px", marginRight: 3 }} />
-                                {Math.round(tot)} ms
+                                {Math.round(tot)}ms
                               </span>
                             )}
                           </div>
@@ -301,10 +318,10 @@ export const HistoryView: React.FC<Props> = ({ boot, onUpdateBoot }) => {
                             <div
                               style={{
                                 display: "flex",
-                                height: 7,
+                                height: 5,
                                 borderRadius: 999,
                                 overflow: "hidden",
-                                background: "rgba(148, 163, 184, 0.14)",
+                                background: "var(--bg-input)",
                               }}
                             >
                               {CLOCK_SERIES.map((c) => {
@@ -322,19 +339,19 @@ export const HistoryView: React.FC<Props> = ({ boot, onUpdateBoot }) => {
                                 );
                               })}
                             </div>
-                            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, fontSize: 10.5, color: "var(--text-secondary)" }}>
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, fontSize: 10.5, color: "var(--text-muted)" }}>
                               {CLOCK_SERIES.map((c) => {
                                 const val = Number(st[c.key]);
                                 if (!Number.isFinite(val) || val <= 0) return null;
                                 return (
-                                  <span key={String(c.key)} className="font-mono">
-                                    <span style={{ color: c.color }}>{c.label.split(" ")[0]}:</span> {Math.round(val)}ms
+                                  <span key={String(c.key)} className="font-mono tabular-nums">
+                                    <span style={{ color: c.color }}>{c.label}:</span> {Math.round(val)}ms
                                   </span>
                                 );
                               })}
                               {typeof st.waitedMs === "number" && st.waitedMs > 0 && (
-                                <span className="font-mono">
-                                  <span style={{ color: "#FCD34D" }}>Confirm Wait:</span> {Math.round(st.waitedMs)}ms
+                                <span className="font-mono tabular-nums">
+                                  <span style={{ color: "var(--amber)" }}>Confirm:</span> {Math.round(st.waitedMs)}ms
                                 </span>
                               )}
                             </div>
@@ -347,8 +364,8 @@ export const HistoryView: React.FC<Props> = ({ boot, onUpdateBoot }) => {
               </div>
 
               {boot.routines.length > 0 && (
-                <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 12 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Saved Routines</div>
+                <div style={{ borderTop: "1px solid var(--border-hairline)", paddingTop: 12 }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8 }}>Saved Routines</div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                     {boot.routines.map((rt) => (
                       <div key={rt.name} style={{ display: "inline-flex", gap: 3 }}>
@@ -359,12 +376,12 @@ export const HistoryView: React.FC<Props> = ({ boot, onUpdateBoot }) => {
                             void invoke("ask_task", { text: rt.name, replay: true, routineOnly: true })
                           }
                         >
-                          <Play size={11} style={{ color: "#10B981" }} />
+                          <Play size={10.5} style={{ color: "var(--emerald)" }} />
                           {rt.name}
                         </button>
                         <button
                           className="btn btn-danger"
-                          style={{ padding: "4px 6px", fontSize: 11 }}
+                          style={{ padding: "4px 7px", fontSize: 11 }}
                           onClick={() =>
                             void invoke<BootstrapPayload["routines"]>("delete_routine", {
                               name: rt.name,
