@@ -1,28 +1,21 @@
-# Contributing
+# Contributing to FreeUp
 
-Thanks for helping. A few rules keep this project safe to run on people's machines.
+Thank you for helping improve **FreeUp**! A few engineering and safety rules keep the agent predictable, testable offline, and safe to run on Windows desktops.
 
-## Setup
+## Development Setup (Windows 10 / 11)
 
-```bash
-uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python -e ".[dev]"
-.venv/bin/python -m pytest
-```
-
-### Windows development
-
-From the checkout in PowerShell:
+From the repository root in PowerShell:
 
 ```powershell
+# Use a short Cargo target directory to avoid Windows 260-char linker path limits
+$env:CARGO_TARGET_DIR = "$env:TEMP\freeup-target"
+
+# 1. Python brain + dev + voice dependencies
 uv venv --python 3.13 .venv
 uv pip install --python .\.venv\Scripts\python.exe -e ".[dev,voice]"
-.\.venv\Scripts\python.exe -m pytest -p no:cacheprovider
-```
+$env:FREEUP_PYTHON = "$PWD\.venv\Scripts\python.exe"
 
-To build the FreeUp Windows Desktop app:
-
-```powershell
+# 2. Desktop frontend & Tauri v2 development run
 Push-Location apps\desktop
 npm ci
 npm run build
@@ -30,71 +23,80 @@ npm run tauri dev
 Pop-Location
 ```
 
-Keep Win32 calls inside `crates/windows` cleanly gated under `#[cfg(windows)]`. Test event encoding with fake dispatchers, use synthetic frames, and bind local test servers to loopback (`127.0.0.1`) only.
+> To include optional on-device ONNX speech recognition (`parakeet:v3`, `canary:180m-flash`, `whisper:small`, `whisper:turbo`; Python 3.12 or 3.13):
+> ```powershell
+> uv pip install --python .\.venv\Scripts\python.exe -e ".[dev,voice,local-stt]"
+> ```
 
-## The merge gate: `make ci`
+Keep Win32 / COM / WinRT APIs inside [`crates/windows`](crates/windows) cleanly gated under `#[cfg(windows)]`. Test event planning, coordinate mapping, and open/shortcut logic with fake dispatchers or temporary directories, and bind test servers to loopback (`127.0.0.1`) only.
 
-Nothing merges unless `make ci` passes. CI runs the same targets, one job per
-part, on every pull request (macOS and Linux; Windows runs the same pytest and
-cargo commands). It stops at the first problem:
+## Merge Gates ([`.github/workflows/ci.yml`](.github/workflows/ci.yml))
 
-| Part | Target | What it checks |
-| --- | --- | --- |
-| Lint | `make ci-lint` | `ruff check`, `ruff format --check`, `cargo fmt --check`; mypy prints its error count (report only for now) |
-| Schema | `make ci-schema` | the protocol schema is valid, its examples validate, the brain's frames match it |
-| Python | `make ci-python` | every test, with line coverage at or above the floor in the Makefile (macOS) |
-| Rust | `make ci-rust` | `cargo clippy -D warnings` (also for the Windows backends), every client test |
-| Swift | `make ci-swift` | `swift build` and `swift test` (macOS only) |
-| Security | `make ci-security` | gitleaks on the full history; pip-audit on every pin and lock; cargo-deny (advisories, licenses, crates.io only); actionlint, zizmor and the workflow policy; the leak scan |
+Every pull request must pass all CI jobs across Windows and Ubuntu (`schema`, `python-windows`, `python-ubuntu`, `rust-windows`, `desktop-windows`, `msi`). Before pushing, run the local checks cleanly:
 
-`make fmt` formats Python and Rust and applies the safe lint fixes. The tools
-are pinned and checksum-verified into `.tools/` by `scripts/ci/tools.sh`
-(`make tools`); Rust is the pinned toolchain from rustup (`rustup toolchain
-install 1.98.1 --component clippy,rustfmt` and `rustup target add
-x86_64-pc-windows-msvc --toolchain 1.98.1`).
+```powershell
+$env:CARGO_TARGET_DIR = "$env:TEMP\freeup-target"
+$env:FREEUP_PYTHON = "$PWD\.venv\Scripts\python.exe"
 
-Run `make tools` to install the full set. Individual CI targets install only
-their required binaries and share the same pinned Python tools environment
-when needed. The standalone `make ci-leaks` and `make ci-conflicts` scans
-use an existing project interpreter or Python 3.11+ on the path.
-`make ci-workflows` checks the tool selection. To run just that check
-offline, use `sh scripts/ci/test_tools.sh`.
+# Python tests (protocol schema, safety gate, brain, voice, MSI packaging scripts)
+.\.venv\Scripts\python.exe -m pytest -p no:cacheprovider -q
 
-Workflow policy (checked by `make ci-workflows`): no `pull_request_target`,
-every action pinned by full commit SHA, a read-only token by default, a
-timeout on every job, no `continue-on-error`. A test that cannot pass on
-Windows yet is skipped by name in `tests/conftest.py` with its reason and
-issue, never the whole job.
+# Rust clippy (warnings denied) & workspace tests
+cargo clippy --manifest-path Cargo.toml --workspace --all-targets -- -D warnings
+cargo test --manifest-path Cargo.toml
 
+# Desktop Tauri clippy & TypeScript / Vite frontend build
+cargo clippy --manifest-path apps\desktop\src-tauri\Cargo.toml --all-targets -- -D warnings
+Push-Location apps\desktop; npm run build; Pop-Location
 
-## Rules
+# Repository policy & hygiene gates (pins, workflows, conflicts, leaks)
+.\.venv\Scripts\python.exe scripts\ci\gate.py pins
+.\.venv\Scripts\python.exe scripts\ci\gate.py workflows
+.\.venv\Scripts\python.exe scripts\ci\gate.py conflicts
+.\.venv\Scripts\python.exe scripts\ci\gate.py leaks
+```
 
-1. **Tests stay offline.** No network, no real screen injection. Use `providers/fake.py`, `decide/fake.py`, `httpx.MockTransport` and synthetic frames.
-2. **Dry-run stays the default.** Anything that injects input must go through `act/executor.py`, the safety gate and the kill switch.
-3. **No vendor SDKs.** Provider adapters use httpx directly and follow `providers/base.py` (`create(model, config)`, set `self.timing`, never put keys in errors).
-4. **No remote telemetry or analytics,** ever. Local JSONL only.
-5. **Pin exact versions** for any new dependency and explain why it is needed.
-6. **No secrets in code, tests, fixtures or git history.**
+Workflow policy enforced by `scripts/ci/gate.py workflows`:
+- No `pull_request_target`
+- Every GitHub Action pinned by full 40-character commit SHA
+- Read-only `permissions` at workflow top level
+- Explicit `timeout-minutes` on every job
+- No `continue-on-error`
 
-## Adding a provider
+## Core Engineering Rules
 
-1. Add `src/freeup/providers/<vendor>.py` with `create(model, config) -> Provider`.
-2. Register the vendor alias in `providers/__init__.py` (`VENDORS`).
-3. Add a key env var default in `config.py` (`DEFAULT_KEY_ENVS`) and a base URL if needed.
-4. Add a mocked streaming test in `tests/test_providers.py`.
+1. **Tests stay offline.** Never call live LLM APIs or inject real desktop input during standard unit tests. Use [`src/freeup/providers/fake.py`](src/freeup/providers/fake.py), [`src/freeup/decide/fake.py`](src/freeup/decide/fake.py), `httpx.MockTransport`, and synthetic frames. Real hardware/desktop tests belong behind explicit opt-ins (`FREEUP_WINDOWS_E2E=1` or `#[ignore]`).
+2. **Dry-run stays the CLI default.** Any real input execution must flow through [`src/freeup/act/executor.py`](src/freeup/act/executor.py), the Rust safety gate ([`crates/brain/gate`](crates/brain/gate)), and the hardware `Esc × 2` kill switch.
+3. **No bloat vendor SDKs.** Provider adapters use `httpx` directly, follow [`src/freeup/providers/base.py`](src/freeup/providers/base.py) (`create(model, config)`), record timing, and never place API keys inside error messages or logs.
+4. **No remote telemetry or analytics.** Telemetry stays strictly local (`%APPDATA%\FreeUp\history.json` and `runs/*.jsonl`).
+5. **Pin exact Python versions.** Any change to [`pyproject.toml`](pyproject.toml) must keep exact `==` pins (`scripts/ci/gate.py pins`).
+6. **Zero secrets or personal paths.** Never commit keys, `.env`, local machine paths, or personal email addresses (`scripts/ci/gate.py leaks`).
 
-## Adding a decider
+## Where to Contribute
 
-Implement `decide/base.py`'s `Decider` protocol in `decide/<name>.py` with `create(spec_rest, config)`, register it in `decide/__init__.py`, and test it with a mocked transport.
+| Area | Path | Notes |
+| :--- | :--- | :--- |
+| **Desktop App UI** | [`apps/desktop/src`](apps/desktop/src) | React 19 + TypeScript UI (`CommandHub`, `OrbitalOverlay`, `ConfirmPill`, `StudioWindow`). |
+| **Desktop Tauri Host** | [`apps/desktop/src-tauri/src`](apps/desktop/src-tauri/src) | Tray icon, hotkeys, Win32 Job Object supervisor, `.env`/Vault key routing, overlay setup. |
+| **Windows Native Client** | [`crates/windows/src`](crates/windows/src) | `Windows.Graphics.Capture`, `IUIAutomation`, `SendInput`, WASAPI/WinMM audio, Credential Manager, app launcher. |
+| **Shared Client Core** | [`crates/core/src`](crates/core/src) | OS-neutral WebSocket loop, privacy window locking, takeover detection. |
+| **Wire Protocol** | [`protocol/freeup-protocol.v1.json`](protocol/freeup-protocol.v1.json) & [`crates/protocol`](crates/protocol) | Edit the schema first, then update Rust/Python decoders and run `tests/test_protocol_spec.py` + `cargo test -p freeup-protocol`. |
+| **Safety Gate & Parser** | [`crates/brain/gate`](crates/brain/gate) & [`crates/brain/lines`](crates/brain/lines) | Rust gate & line parser verified via parity fixtures against Python. |
+| **AI Brain & Providers** | [`src/freeup`](src/freeup) | Add providers under [`src/freeup/providers`](src/freeup/providers), register in [`__init__.py`](src/freeup/providers/__init__.py) and [`config.py`](src/freeup/config.py), and cover with mocked streaming tests. |
 
-## Windows and Linux clients
+## Adding a Provider Adapter
 
-The Windows and Linux clients are Rust, in `clients/` (shared core plus one
-crate per OS); every test runs on any OS with fake backends:
-`make test-clients`. The wire protocol is `protocol/freeup-protocol.v1.json`;
-change it first, then the brain and the clients (`make test-protocol`). Layout,
-technology choice and the first tasks per OS: `clients/MONOREPO.md`.
+1. Create `src/freeup/providers/<vendor>.py` implementing `create(model, config) -> Provider`.
+2. Register the vendor alias in [`src/freeup/providers/__init__.py`](src/freeup/providers/__init__.py) (`VENDORS`).
+3. Add key environment defaults and base URL in [`src/freeup/config.py`](src/freeup/config.py) (`DEFAULT_KEY_ENVS`, `DEFAULT_BASE_URLS`), plus Desktop metadata in [`apps/desktop/src-tauri/src/state.rs`](apps/desktop/src-tauri/src/state.rs) if surfaced in Settings.
+4. Add offline mocked streaming tests in `tests/`.
 
-## Style
+## Adding a Safety Decider
 
-Python 3.11+, type hints, small modules, plain docstrings that say why. Run `make ci` before sending a change.
+Implement [`src/freeup/decide/base.py`](src/freeup/decide/base.py)'s `Decider` protocol in `src/freeup/decide/<name>.py` (`create(spec_rest, config)`), register it in [`src/freeup/decide/__init__.py`](src/freeup/decide/__init__.py), and test with `httpx.MockTransport`.
+
+## Style Guidelines
+
+- **Python**: Python 3.11+, type hints, Ruff formatting/linting rules configured in [`pyproject.toml`](pyproject.toml), clear docstrings explaining why.
+- **Rust**: Idiomatic Rust 2024 (`cargo clippy -- -D warnings` + [`rustfmt.toml`](rustfmt.toml)), document `unsafe` Win32/COM invariants briefly.
+- **TypeScript / React**: Strict `tsc && vite build`, clean functional components matching FreeUp's Cobalt & Cyan theme tokens.

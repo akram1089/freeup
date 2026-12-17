@@ -1,0 +1,56 @@
+name: Bug Report
+description: Report a crash, audio/mic problem, UI bug, or automation issue on Windows
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue in **FreeUp**! Never paste API keys or personal secrets into this form.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open FreeUp Command Hub (`Ctrl+Shift+U`)
+        2. Select mode / provider / microphone ...
+        3. Run "..."
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows Version
+      placeholder: e.g. Windows 11 24H2 (x64)
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Component / Area
+      options:
+        - Desktop UI (Command Hub / Overlay / Studio)
+        - Voice & Microphone (WASAPI / WinMM / STT / Live)
+        - Windows Automation (Capture / UIA / SendInput / open)
+        - Python Brain / AI Provider
+        - Build / Installer / CI
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Provider / Model (if applicable)
+      placeholder: e.g. gemini:gemini-3.1-flash-lite, ollama:qwen2.5vl:7b, fake:demo
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs (secret-scrubbed)
+      description: "Check `%LOCALAPPDATA%\\FreeUp\\Logs\\brain.log` and confirm no personal data or keys appear before pasting."
+      render: text

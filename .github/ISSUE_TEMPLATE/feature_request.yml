@@ -1,0 +1,24 @@
+name: Feature Request
+description: Propose a new Windows capability, UI refinement, or AI provider integration
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or User Need
+      description: What workflow or limitation does this solve on Windows?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe how FreeUp should behave and which mode/component it touches.
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: Safety & Privacy Considerations
+      description: Does this require new confirmations, Private Mode checks, or remote network egress?
