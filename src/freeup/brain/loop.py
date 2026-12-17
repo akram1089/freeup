@@ -265,9 +265,14 @@ def global_shortcut(cmd: Command, platform: str | None = None) -> bool:
 
 def same_app(opened: str, front: str) -> bool:
     """Is `front` (the frontmost app's name) what `open "opened"` asked for?
-    Loose: "Chrome" matches "Google Chrome"; a folder opens in Finder."""
-    a = opened.strip().lower().removesuffix(".app").strip()
-    b = front.strip().lower().removesuffix(".app").strip()
+    Loose: "Chrome" or "Chrome browser" matches "Google Chrome" / "chrome.exe";
+    a folder opens in Finder."""
+    a = opened.strip().lower().removesuffix(".app").removesuffix(".exe").strip()
+    for suffix in (" browser", " application", " app"):
+        if a.endswith(suffix) and len(a) > len(suffix):
+            a = a[: -len(suffix)].strip()
+            break
+    b = front.strip().lower().removesuffix(".app").removesuffix(".exe").strip()
     return bool(a and b) and (a in b or b in a or b == "finder")
 
 

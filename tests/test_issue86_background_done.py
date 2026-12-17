@@ -87,6 +87,8 @@ def test_spotlight_still_runs_outside_background_mode():
 def test_same_app_matching():
     assert same_app("Google Chrome", "Google Chrome")
     assert same_app("Chrome", "Google Chrome")
+    assert same_app("Chrome browser", "chrome.exe")
+    assert same_app("Chrome browser", "Google Chrome")
     assert same_app("Downloads", "Finder")  # a folder opens in Finder
     assert not same_app("Google Chrome", "Safari")
 
